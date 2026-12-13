@@ -331,6 +331,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the explosive mycelial generator (BBB/BCB/RMR, TNT blocks, a redstone torch, an advanced frame and redstone)",
+        "industrialforegoing:mycelial_explosive",
+        1,
+        [
+            ("minecraft:tnt", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:redstone_torch", 1, ["104"]),
+            ("industrialforegoing:machine_frame_advanced", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 

@@ -4803,6 +4803,187 @@ tier in `TYPES`, still waits on deviation 108's undeclared milk fluid key.)
 
 
 
+## Slice 29 — the Explosive Mycelial Generator (0.2.28, 2026-12-13, SDK 11cd443)
+
+**The slice: gap 9's explosive tier** — the seventh of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after ender (slice 28). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a one-slot fuel container, a server tick and a
+four-way placement Part — no tank (SLOT-only), no renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-explosive-slice29.log`
+
+Upstream at `ce2852db` (scratch clone read; no Java copied); the two-row table was
+re-gated from the fields, not inherited from slice 28's Next-slice prose:
+
+- `ExplosiveGeneratorType`: inputs `[SLOT]` only; slot predicate exact item identity,
+  `stack.getItem() == Items.GUNPOWDER || stack.getItem() == Items.TNT`; `calculate` returns
+  `Pair.of(20 * 20, 160)` for gunpowder (400 ticks at 160 FE/t) and `Pair.of(160 * 20, 160)`
+  for TNT (3,200 ticks at 160 FE/t) — one rate, two durations; `getTimeAndPowerGeneration`
+  copies the stack and `shrink(1)`s — no crafting-remainder branch; empty slot
+  `Pair.of(0, 80)` (fallback rate exactly 80 FE/t); slot size 64.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`.
+- `MycelialGeneratorBlock`: `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `B` TNT blocks, `C` a redstone torch, `M` machine frame advanced.
+- SLOT-only tier, so **no fuel-fluid declared-keys check applies** and no tank is declared.
+- Pin surfaces per part at `11cd443` — item identity via `Host::item_key` + `ItemKey`
+  equality (slice 28 precedent), `ItemStack::shrink`, BE type, `block_energy`,
+  `block_container`, four-way Part, tick Part, item carry, harness commands — all present;
+  `item_crafting_remainder` is present but unused by this tier (upstream shrinks plainly).
+  The tier's `onTick` explosion surface (`LevelRef::explode`) is also present at the pin
+  but is out of this slice's minimal scope — deviation 115. No `blocked(<symbol>)`.
+
+### TDD, in order (all red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/explosive.rs`, bodies `todo!()`): `sdk-test-red-slice29.log` — **499 passed,
+  14 failed**, each `not yet implemented`.
+- Glue (`src/explosivenet.rs`), census and carried-content tests:
+  `sdk-test-red-slice29-glue.log` — **512 passed, 6 failed** (4 glue `todo!()`, the
+  declared-id census naming `mycelial_explosive` only on the right side, and the carried
+  test reading a missing declaration).
+
+Green: **518 passed, 0 failed** (498 before + 15 pure + 4 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean (one scoped-local apply, below); `tools/verify_content.py`
+**601 content files OK** on tree and package, plus selftests catching a dropped declaration
+and a wrong recipe pattern. `src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-28 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 518 passed, 0 failed (`ladder-test-slice29.log`) |
+| fmt | forwarded `fmt --check` failed on the new code (logged); applied scoped-local for the **fmt step only** (`BUILD_LOCAL=1`, `ladder-fmt-apply-slice29.log`), then forwarded `--check` clean (`ladder-fmt-slice29b.log`, `FMT-CLEAN`) |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice29.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 617,368 B (`ladder-build-slice29.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.28 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice29.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice29.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice29.log`) |
+| verify_content (package) | local python | 601 content files OK |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice29.log`) |
+| e2e (first attempt) | forwarded `e2e` | failed at the e2e step itself — `CTL is unset` on the far box (logged, `e2e-slice29-default-forwarded.log`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26/27/28 |
+
+No other forwarded step failed, so no other scoped-local retry was needed. Scoped steps,
+exactly: **fmt apply** and the **e2e game legs**.
+
+### In game — phase EA (same default run as DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice29-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Explosive Generator at [464, 101, 0]: 160/100000 FE, progress 399/400, rate 160 FE/t, facing west, input minecraft:gunpowder, t=13854
+  items: 464, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:gunpowder"}]
+  one operation: gunpowder 2 -> 1, buffer 0 -> 160 FE, progress 399/400
+  Explosive Generator at [468, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=13884
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  Explosive Generator at [472, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input empty, t=13917
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+The saved slot is read back with `data get block … Items` in the leg (2 -> 1 gunpowder).
+DZ stayed green in the same run (`ender pearl 2 -> 1, buffer 0 -> 40 FE, progress 1599/1600`),
+as did DY (coal 2 -> 1, buffer 0 -> 80 FE, progress 1599/1600), DX (`lava 1000 -> 750 mB,
+buffer 0 -> 50 FE, progress 499/500`) and DW (`raw_ore_meat 4000 -> 0 mB, fermented_ore_meat
+0 -> 8000 mB, buffer 40 -> 0 FE`), and the explosive recipe's craft case in phase K
+(`mycelial_explosive x1` from five TNT blocks, a redstone torch, the advanced frame and
+two redstone, every ingredient consumed).
+
+Counterfactual: `SELFTEST=explosive` inverts EA's expected buffer rise to 161 FE —
+`FAIL: the buffer one generating tick raises (the artefacts 160 FE/t gunpowder rate) is 160, expected 161`
+(`e2e-slice29-selftest-explosive.log`), the FAIL verdict directly above `EXIT:1` (the audit
+slice's `fail()` ordering preserved untouched).
+
+Harness flakes, kept as named logs with no assertion weakened: the pre-existing phase-C
+condensation race (`the sources is 2, expected 1`, recorded since slice 16) and phase-O
+info-freshness timeouts (`no fresh /industrialforegoing info reply`) under parallel load
+(`e2e-slice29-default-flake-c*.log`, `…-flake-mq*.log`, `…-flake-l.log`, `…-flake-bar*.log`).
+Root cause of the phase-O repeats was in the harness, not the port: `bar()` judged
+freshness by counting matches in the last 400 log lines, which never increases once log
+churn pushes the reply out of the window; `bar()` now delegates to `info()`, whose
+freshness is the readout's own game time. Same parsed progress/time, same assertions;
+info-reply attempt counts were also raised (harness only — `tools/` is not packed, so the
+package sha is unaffected). The green default above is the run after that fix.
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_explosive` (block + item) | `tested` — EA places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — EA: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — EA reads 0 → 160 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot fuel container, predicate exact gunpowder/TNT identity | `tested` — EA gunpowder leg consumes one of two; the stone leg leaves stone ×3 and the buffer untouched (saved `Items` read back both times) |
+| burn start: one item for its table ticks at its table rate | `tested` — EA primed tick reads progress 399/400 at rate 160 for gunpowder (400 ticks); the TNT row (3,200 ticks at 160 FE/t) is `unit-tested` (`a_primed_full_bar_consumes_one_tnt_and_generates_at_one_sixty`) |
+| shrink-only consumption (no crafting remainder) | `tested` by construction — upstream `ExplosiveGeneratorType` shrinks by one with no remainder branch, and neither fuel item has one; the glue's `stack.shrink(1)` is the whole rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — EA non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_explosive x1` from five TNT blocks, a redstone torch, `#industrialforegoing:machine_frame/advanced` and redstone, consuming every ingredient |
+| `onTick` random explosion (`ExplosiveGeneratorType.onTick`) | `not ported` — deviation 115 (the pin's `LevelRef::explode` surface is present; out of this minimal slice) |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 114 (as 105/110/112) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other twelve mycelial tiers | `not ported` — gap 9 narrowed to them; the slice-26 gate log lists each tier's fuel and rate |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+113. **The slot predicate is enforced at burn start.** As deviations 109/111: upstream's
+    literal `canStart` counts any stacked item (`count > 0`) and its slot filter is what
+    keeps a non-fuel out; a stone that reached the slot by another path would be shrunk
+    for a zero-tick burn. This port instead requires a fuel row (gunpowder or TNT) to
+    start (`Machine::can_start`), so a bypassed non-fuel is left in the slot untouched —
+    the behaviour the brief's counterfactual asserts. A user notices nothing in normal play.
+114. **No neighbour FE push.** As deviations 105/110/112: the buffer is declared
+    extract-only on every face but the tick does not push into neighbouring storages.
+115. **No `onTick` explosion.** Upstream's `ExplosiveGeneratorType.onTick` rolls a 50%
+    chance every fifth game tick while burning and explodes at the block (power 3,
+    no fire, `ExplosionInteraction.NONE`, blocks spared). The pin surface exists
+    (`LevelRef::explode`, `generated/mod_api_generated_host.rs:2611`), but this slice is
+    the brief's gunpowder minimum over the SLOT-only generator surfaces shared with
+    furnace/ender, so the blast is not ported. A user notices: the generator burns
+    quietly instead of periodically going off.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.28` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **617,368 B**, 655 entries, no packed `Cargo.lock` |
+| SHA-256 | `1b29c4450d13eca73d3bd4da76063b477c1c1667ec9ddba072dce6fe62488696` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.28 update
+
+> Adds the **Explosive Mycelial Generator** (`industrialforegoing:mycelial_explosive`), the
+> seventh tier of the sixteen mycelial generators and a SLOT-only sibling of slice 28's
+> ender tier: a four-way generator with a 100,000 FE buffer it fills (nothing may be
+> pushed into it) and one fuel slot whose predicate is exact item identity. Its two-row
+> table burns gunpowder for 400 ticks and TNT for 3,200 ticks, both at 160 FE a tick,
+> shrinking one fuel item at burn start. Proven in game: seeded with two gunpowder and a
+> primed full bar, one tick shows the saved slot at one gunpowder, the buffer at exactly
+> 160 FE and the bar at 399 of 400; a stone in the slot or an empty slot leaves buffer and
+> slot untouched at the 80 FE/t fallback rate; and its shaped recipe (TNT blocks, a
+> redstone torch, the advanced frame, redstone) crafts in the table. The random onTick
+> explosion is not ported (deviation 115). The other twelve tiers are not ported.
+> `src/runtime.rs` is unchanged, byte for byte; the new pure rules live in
+> `src/explosive.rs` and the glue in `src/explosivenet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.28 to the retained MR
+> is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 29 — the explosive mycelial generator: `writing-plans` for SLICE-29-PLAN.md; `test-driven-development` for the 14 red pure rules, 4 red glue tests, the census and carried-content reds before any implementation; `systematic-debugging` for the phase-O harness flakes (root-caused to `bar()`'s 400-line-window freshness count and fixed by delegating to `info()`'s game-time freshness — harness only, no assertion weakened, package bytes unaffected), the forwarded `fmt --check` and forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), and the pre-existing phase-C/L flakes kept as named logs; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-third pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the present-but-unused explode surface recorded as deviation 115); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
+## Next slice
+
+**The Frosty mycelial tier** (`industrialforegoing:mycelial_frosty`) — gap 9 narrowed by
+slice 29 to the other twelve tiers. It fits **machines** reusing the SLOT-only generator
+surfaces (block entity type, extract-only buffer, one-slot container, four-way Part, tick)
+with `FrostyGeneratorType`'s six-row table (fields to re-gate at `ce2852db`, including its
+calculate-based slot predicate, its recipe ingredients and its fallback pair). Gate first
+per part at `11cd443` (SLOT-only — no fuel-fluid declared-keys check), then TDD red. The
+in-game assertion would seed two snowballs, prime the bar full under tick freeze, step one
+tick, and assert from the parsed `info` line plus `data get block` that the slot fell by
+one (2 -> 1), the buffer rose by exactly 5 FE and the bar reads 399/400; a non-fuel or
+empty slot leaves buffer, slot and bar untouched; `SELFTEST=frosty` inverts the expected
+buffer delta. (Slimey, the second tier in `TYPES`, still waits on deviation 108's
+undeclared milk fluid key; Frosty also carries an `onTick` to gate explicitly.)
+
 ## Skills
 
 Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices (slice 25 — the fermentation station: `brainstorming` to take the family from gap 9 and read `FermentationStationTile`/`FermentationStationConfig`/`FermentationStationBlock`/`IndustrialProcessingTile` at `ce2852db` before choosing any number (all config comments agree with their fields; the four production modes, three seal modes and catalyst gate are the tile's own fields; the gate proved both fluid ids declared before any code was written); `writing-plans` for SLICE-25-PLAN.md; `test-driven-development` for the 12 red pure rules (`2 passed, 12 failed`), the 4 red glue tests (`1 passed, 4 failed`) and the content/census red (`22 passed, 2 failed`) before any implementation; `systematic-debugging` for the two honest test-input corrections (mode index 2, bar 2,400), the SDK `String`-vs-`Cow` and double-borrow compile errors, and the root-cause trace of the launcher's 155-byte SDK asset that blocked the game leg; `verification-before-completion` before every claim — in particular, **no gameplay claim was made** because no game leg ran; `rust-best-practices` for the nineteenth pure module and its glue). Previous: (slice 24 — the washing factory: `brainstorming` to take the family from gap 9 and read `WashingFactoryTile`/`WashingFactoryConfig`/`WashingFactoryBlock`/`ModuleCore`/`IndustrialProcessingTile` at `ce2852db` before choosing any number (all five config comments agree with their fields; the artefact's 1-slot input and two 8,000 mB tanks are carried; the recipe is dropped because its `meat_feeder` ingredient is undeclared, deviation 104); `writing-plans` for SLICE-24-PLAN.md; `test-driven-development` for the seven red pure rules (`3 passed, 7 failed`) and the four red glue shape tests plus the census and carried-file tests (`411 passed, 6 failed`) before the in-game assertion; `systematic-debugging` for the unquoted-`|` parser failure, fixed at its root with `shlex.quote`, and the four rustfmt signature diffs; `verification-before-completion` before every claim; `rust-best-practices` for the eighteenth pure module and the glue). Previous: (slice 23 — the fluid sieving machine: `brainstorming` to take the family from gap 9 and read `FluidSievingMachineTile`/`FluidSievingMachineConfig`/`FluidSievingMachineBlock`/`OreTitaniumFluidType` at `ce2852db` before choosing any number (all three config comments agree with their fields; the brief's "six-way" was superseded by the artefact's FOUR_WAY block and four `subfacing` variants, recorded as deviation 100; the dust is `getOutputDust` applied to the package's declared `c:dusts/redstone`, deviation 101); `writing-plans` for SLICE-23-PLAN.md; `test-driven-development` for the seven red pure rules (`387 passed; 7 failed`) and the four red glue area/container/tank tests plus the census and carried-file test (`389 passed; 13 failed`) before the in-game assertion; `systematic-debugging` for the FOUR_WAY correction, two clippy findings, the fmt signature diffs and two pre-existing plant-gatherer cooldown timing flakes (kept as named logs; the harness now reads the bar before the slow `Items` chain, assertion unchanged); `verification-before-completion` before every claim; `rust-best-practices` for the seventeenth pure module and the glue). Previous: (slice 22 — the fluid collector: `brainstorming` to take the family from gap 9 and read `FluidCollectorTile`/`FluidCollectorConfig`/`FluidCollectorBlock` at `ce2852db` before choosing any number (both stale comments — "400FE" and "8000mB" — were rejected in favour of the fields 1000 and 16000; the source is read through the pin's `FluidState`, recorded as deviation 98); `writing-plans` for SLICE-22-PLAN.md; `test-driven-development` for the seven red pure rules (`370 passed; 7 failed`) and the two red glue area tests plus the census and carried-file test (`380 passed; 4 failed`) before the in-game assertion; `systematic-debugging` for the `cargo fmt --check` signature diff and three earlier-phase timing flakes in the selftest (kept as named logs, no assertion weakened); `verification-before-completion` before every claim; `rust-best-practices` for the sixteenth pure module and the glue). Previous: (slice 21 — the block breaker: `brainstorming` to take the family from gap 9 and read `BlockBreakerTile`/`BlockBreakerConfig`/`BlockBreakerBlock` at `ce2852db` before choosing any number (the stale 400 FE comment was rejected in favour of the field 1000; the artefact's tool-less `Block.getDrops` was simplified to the block's own item, recorded as deviation 96); `writing-plans` for SLICE-21-PLAN.md; `test-driven-development` for the seven red pure rules (`352 passed; 7 failed`) and the two red glue area tests plus the declared-id census (`362 passed; 3 failed`) before the in-game assertion; `systematic-debugging` for the `cargo fmt --check` signature diff and the phase-O speed-4 bar-reset flake (kept as `e2e-launcher-flake-augment-slice21.log`, no assertion weakened); `verification-before-completion` before every claim; `rust-best-practices` for the fifteenth pure module and the glue). Previous slices: (slice 20 — the block placer: `brainstorming` to take the family from gap 9 and read `BlockPlacerTile`/`BlockPlacerConfig`/`BlockPlacerBlock` at `ce2852db` before choosing any number (the stale 400 FE comment and the prose's 9-slot were rejected in favour of the fields 1000 and `3 * 6 = 18`); `writing-plans` for SLICE-20-PLAN.md; `test-driven-development` for the seven red pure rules (`334 passed; 7 failed`) and the two red glue area tests plus the declared-id census (`344 passed; 3 failed`) before the in-game assertion; `systematic-debugging` for the clippy `useless_format` in the new carried-content test and the harness craft grid that omitted two plastic cells, both fixed at their root with the failing log kept as `e2e-launcher-slice20-craft-grid.log`; `verification-before-completion` before every claim; `rust-best-practices` for the fourteenth pure module and the glue). Previous slices: (slice 19 — the fluid placer: `brainstorming` to take the family from gap 9 and read `FluidPlacerTile`/`FluidPlacerConfig`/`FluidPlacerBlock` at `ce2852db` before choosing any number (the stale 400 FE and 8,000 mB comments were rejected in favour of the fields 1000 and 16,000); `writing-plans` for SLICE-19-PLAN.md; `test-driven-development` for the eleven red pure rules (`316 passed; 7 failed`) and the red glue area test (`327 passed; 3 failed`) before the in-game assertion; `systematic-debugging` for the four SDK compile errors (non-const flag OR, `LevelRef` property API, fallible `set_block`, two mutable host borrows), each fixed at its root; `verification-before-completion` before every claim; `rust-best-practices` for the thirteenth pure module and the glue). Previous slices: (slice 18 — the plant sower: `brainstorming` to take the family from gap 9 and read `PlantSowerTile`/`PlantSowerConfig`/`PlantSowerBlock` at `ce2852db` before choosing any number (the stale 100-tick comment was rejected in favour of the field 40, and the brief's behind/FE-untouched prose was superseded by `TOP_UP` and the 20 FE miss); `writing-plans` for SLICE-18-PLAN.md; `test-driven-development` for the ten red pure rules (`299 passed; 6 failed`) and the two red glue helpers (`310 passed; 2 failed`) before the in-game assertion; `systematic-debugging` for the 8-tick cooldown race where the FE read followed the slow block/input reads, fixed by reading the FE first after a two-tick wait, and for the pre-existing flakes, each kept as a named log with no assertion weakened; `verification-before-completion` before every claim; `rust-best-practices` for the twelfth pure module and the glue). Previous slices: (slice 17 — the plant gatherer: `brainstorming` to take the family from gap 9 and read `PlantGathererTile`/`PlantGathererConfig` at `ce2852db` before choosing any number (the stale 100-tick comment was rejected in favour of the field 40); `writing-plans` for SLICE-17-PLAN.md; `test-driven-development` for the ten red pure rules (`283 passed; 6 failed`, every new failure `not yet implemented`) and the five glue tests before the in-game assertion; `systematic-debugging` for the seed-count loot-roll assertion and the three pre-existing harness flakes, each fixed at its root or kept as a named log with no assertion weakened; `verification-before-completion` before every claim; `rust-best-practices` for the eleventh pure module and the glue. Previous slices: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review (slice 16 — the plant fertilizer: `brainstorming` to take the family from gap 9 as the consumer of slice 15's fertilizer, and to read `PlantFertilizerTile`/`PlantFertilizerConfig` at `ce2852db` before choosing any number (the stale 100/400 config comments were rejected in favour of the fields 50/1000); `writing-plans` for SLICE-16-PLAN.md; `test-driven-development` for the eleven red pure rules (`269 passed; 4 failed`, both failures `not yet implemented`) and the six glue/content tests before the in-game assertion; `systematic-debugging` for the e2e investigation — the phase C water-flow/latency race (probed down to `fluid_state().is_source()` counting fluid in stone, then left unchanged because the pin's block-state comparison is the right test) and the composter's FE race made an exact delta from the first readout, plus the format-string, `data get` reply-shape and bar-timing mistakes in the new leg; `verification-before-completion` before every claim; `rust-best-practices` for the tenth pure module and the glue; slice 15 — the sewage chain: `brainstorming` to take the family from gap 9 against the artefact (the brief's `AnimalByproductRecolectorTile` / `sewage_collector` names were stale — the jar has `SewerTile` / `sewer`); `writing-plans` for SLICE-15-PLAN.md; `test-driven-development` for the nine red pure rules (`244 passed; 9 failed`, every new failure `not yet implemented`) and the glue/content tests before the in-game assertion; `systematic-debugging` for the two defects the green run cost — the double `fill` that gave 100 mB and the missing `DECLARED_FLUIDS` entry that made the capability read `empty` with `An unrecognized live fluid id is unavailable` — each fixed at its root and unit-pinned; `verification-before-completion` before every claim; `rust-best-practices` for the pure rules, the tanks and the saved-compound allowlists; slice 14 — the review round two repairs: `test-driven-development` for the ten red tests, eight of them failing on the 0.2.12 tree (`233 passed; 8 failed`) and the two payload tests still red until the allowlists landed; `systematic-debugging` for the harness itself — `ctl container` carries no components, so the merge is read through `data get block … Items[i]`; the crusher's floor helper selected `.position` where the ctl emits `.pos`, which had made phase CO's "nothing on the floor" vacuous and made DJ impossible until it was fixed; and the laser arena is laid over the latex one, so DH places its own unit; `verification-before-completion` before each claim; `rust-best-practices` for the allowlist payloads, the `insert` core and the instance-bound queues; `rust-review` for the audit that found the chamber's payload carrying `Items` under the same `§9m` rule the reviewer named for two machines; slice 13: `brainstorming` to take the animal rancher from gap 9 and weigh the brief's "empty bucket in its input" against the jar's fake-player bucket and tank of milk — the artefact won, and the assertion became the tank's 1,000 mB plus the sheep's wool in the output; `writing-plans` for SLICE-13-PLAN.md; `test-driven-development` for the fifteen red rules and ten red glue tests (`206 passed, 15 failed`, every one `not yet implemented`) and then the in-game assertion before it was trusted; `systematic-debugging` for the two failures this slice cost — the craft harness could not place two non-stackable shears (a per-cell source fixed it), and the pinned draw was spent on the next *tick* instead of the next *attempt* (the sheep gave 3 wool for `draws 0 0`), which also stopped the tick burning the level's random stream — plus the squid that drowns on land; `verification-before-completion` before every claim; `rust-best-practices` for the ninth pure module, the `entity_nbt`/`entity_merge_nbt` sheep write and the attempt-scoped draws; `rust-review` for the after-the-fact audit of `src/rancher.rs` and `src/animalrancher.rs` — it removed the `increase` state (the glue rebuilds the machine each tick, so the speed addon modelled one tick late never worked in game; the bar now falls by the augment, the condensator's model since slice 1), kept `fill_milk` refusing a foreign fluid, and moved the random draws out of the tick; slice 12: `brainstorming` to take the duplicator from gap 9 and weigh the brief's "place it facing its placer" against the jar's state-free block (`MobDuplicatorBlock` has no `getRotationType`; the generated blockstate is `""`), `writing-plans` for SLICE-12-PLAN.md, `test-driven-development` for the twelve red rules and eight red glue tests (`192 passed, 14 failed`, every one `not yet implemented`) and then the in-game assertion before it was trusted, `systematic-debugging` for the four harness gates this slice cost (the 24-entity cramming limit that killed the cap counterfactual's own cows, a broken item picked into the main inventory, `ctl place --item` reaching the wrong stack, and a machine that spent its buffer during the break setup — 4,999 FE keeps it idle), and `verification-before-completion` before every claim; `rust-best-practices` for the eighth pure module, `Host::summon`, the tool's component and the item parts, `rust-review` for the after-the-fact audit of `src/duplicator.rs` and `src/mobduplicator.rs` — it shaped the pure/glue split (the random draw is an input, not a host call in the rules), the `Attempt`/`Step` types, and the no-`unwrap` saved-compound reads; slice 11: `brainstorming` to take the crusher from gap 9 and weigh the brief's per-health essence against the jar's `experience * 20`, `writing-plans` for SLICE-11-PLAN.md, `test-driven-development` for the ten red rules and the red glue/declaration tests (`173 passed, 13 failed`, every one `not yet implemented`) and then the in-game assertion before it was trusted, `systematic-debugging` for the two in-game gates this slice cost (the launcher's build lock held by another port, and the launcher's reuse of a same-version build — four `native-*` tags were removed before the rebuild) and for the creative-mode break flake in phase L, `verification-before-completion` before every claim; `rust-best-practices` for the seventh pure module, the fake-player kill and the two harvest hooks, `rust-review` for the after-the-fact audit of `src/mobcrusher.rs` and `src/crusher.rs` — it weighed clippy's `question_mark` finding on the first run, the `Candidate::blacklisted` field the pure filter correctly ignores, and the `Gain` type's needless `Copy`-by-hash (replaced with an owned dimension string); `rust-review`'s rules also shaped the code: no `unwrap` outside tests, an enum for the two kill paths (`AttackPath`) instead of a bool, and the harvest statics kept behind one module so no other machine can read them; slice 10: `brainstorming` to take the Nether leg from deviation 37 and weigh the brief's depth-0 counterfactual against the dimension arm the recipe actually names, `writing-plans` for SLICE-10-PLAN.md, `test-driven-development` for the in-game assertion written before the package was rebuilt — its red is `SELFTEST=nether`, because the family itself shipped in 0.2.8 — `systematic-debugging` for the harness flakes that cost four runs (`wait-ready` returning while the client still said "Loading terrain...", the game's `[CHAT]` log stopping while `ctl messages` answered, and a `ctl wait` loop exhausting itself before the server ticked), and `verification-before-completion` before recording; `rust-best-practices` loaded and the ladder run, no Rust change: 0.2.10 differs from 0.2.9 only in the version string; `rust-review`: none (no Rust diff); slice 9: `brainstorming` to choose the factory from deviations 19 and 21 and weigh the brief's "FE still spent" against `SlaughterFactoryTile.work()`, `writing-plans` for SLICE-9-PLAN.md, `test-driven-development` for the eight red rules and nine red glue tests (`149 passed, 17 failed`, every one `not yet implemented`), `systematic-debugging` for the chamber that stopped advancing its bar (seven probes in clean worlds, all green; the quirk and the padding fix are recorded in the slice 9 section) and for the two craft-script defects the game found (a stack of two `stacksTo(1)` items leaves the second cell empty; a chamber that has run a recipe is not ticked any more in that world), and `verification-before-completion` before recording; `rust-best-practices` for the sixth pure module and its glue, `rust-review` for the after-the-fact audit of `src/mobslaughter.rs`; slice 8: `brainstorming` to choose the fluid laser base from the port's own coverage row and weigh the brief's "a biome the ether recipe names" against the jar's empty whitelist, `writing-plans` for SLICE-8-PLAN.md, `test-driven-development` for the eight red rules and the five red glue tests, `systematic-debugging` for the two in-game gates this slice cost — the launcher's content-hash cache reporting "up to date" and the depth-band differential that replaced a biome counterfactual the artefact does not have — and `verification-before-completion` before recording; `rust-best-practices` for the fifth pure module and the glue, `rust-review` for the after-the-fact audit of `src/fluidbase.rs`; slice 7: `brainstorming` to choose the laser drill from the gap list and weigh the brief's "the ore the base sits on" against the jar's biome/depth rule, `writing-plans` for SLICE-7-PLAN.md, `test-driven-development` for the 14 red rules and the 9 red glue tests, `systematic-debugging` for the six in-game gates this slice cost — the ingredient-object decode (`recipes 0/10`), the biome zoom, the datapack/tag reload, the placement aim, the message/log window, and the loot condition shape — and `verification-before-completion` before recording; `rust-best-practices` for the new pure module and the glue, `rust-review` for the after-the-fact audit of `src/laserdrill.rs`)

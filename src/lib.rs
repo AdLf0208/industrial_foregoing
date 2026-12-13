@@ -47,6 +47,8 @@ pub mod dissolution;
 pub mod duplicator;
 pub mod ender;
 pub mod endernet;
+pub mod explosive;
+pub mod explosivenet;
 pub mod fermentation;
 pub mod fermentationnet;
 pub mod fluidbase;
@@ -261,6 +263,9 @@ impl Hooks for Mod {
         // The ender mycelial generator (slice 28, the SLOT-only tier with a two-row fuel
         // table): its extract-only buffer, one fuel slot and tick. No tank.
         endernet::declare(r);
+        // The explosive mycelial generator (slice 29, the SLOT-only tier with a two-row fuel
+        // table at one rate): its extract-only buffer, one fuel slot and tick. No tank.
+        explosivenet::declare(r);
         // Its own recipe type **and** the read-only serializer for it: the game refuses a file
         // whose type has no serializer ("unregistered recipe serializer
         // industrialforegoing:dissolution_chamber", measured in game), and API 36's machine route
@@ -482,6 +487,12 @@ impl Hooks for Mod {
                 endernet::has_contents(&saved),
                 endernet::item(),
                 endernet::carried_patch(&saved),
+            )
+        } else if block == explosivenet::BLOCK {
+            (
+                explosivenet::has_contents(&saved),
+                explosivenet::item(),
+                explosivenet::carried_patch(&saved),
             )
         } else {
             return Flow::Continue;
@@ -717,6 +728,11 @@ impl Hooks for Mod {
         // The ender mycelial generator (slice 28): its readout and FE/bar setters.
         if current_block(host, pos).as_deref() == Some(endernet::BLOCK) {
             ender_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The explosive mycelial generator (slice 29): its readout and FE/bar setters.
+        if current_block(host, pos).as_deref() == Some(explosivenet::BLOCK) {
+            explosive_command(host, invocation, pos, sub);
             return Flow::Cancel;
         }
         if sub == "fluid" {
@@ -2060,6 +2076,43 @@ fn ender_command(
     }
 }
 
+/// The explosive mycelial generator's harness commands (`explosivenet`'s readout and FE/bar setters).
+/// Upstream has no commands; these are the numbers its GUI would show.
+fn explosive_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = explosivenet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::explosive::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => ("ticks", i32::MAX, "ticks of bar", KEY_PROGRESS),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = explosivenet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Explosive Generator at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not an explosive generator.")
+                },
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
 /// The plant gatherer's own harness commands: its readout and the FE and bar setters that let
 /// the in-game leg force exactly one attempt.
 fn plantgather_command(
@@ -2977,6 +3030,7 @@ mod content {
                 "mycelial_magma",
                 "mycelial_furnace",
                 "mycelial_ender",
+                "mycelial_explosive",
             ]
             .map(|id| format!("industrialforegoing:{id}")),
         );
@@ -4718,6 +4772,74 @@ mod content {
                 "\"block.industrialforegoing.mycelial_ender\": \"Ender Mycelial Generator\""
             ),
             "the jar's Ender Mycelial Generator name is missing"
+        );
+    }
+
+    #[test]
+    fn the_explosive_generator_is_carried() {
+        let id = "mycelial_explosive";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("mycelial_generator")
+                && model.contains("generator_front_explosive")
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_front_explosive.png"
+                )
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_side_explosive.png"
+                )
+                && has("assets/industrialforegoing/textures/block/generators/generator_side.png"),
+            "{id}'s model chain does not name carried generator textures"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        for ingredient in [
+            "minecraft:tnt",
+            "minecraft:redstone_torch",
+            "#industrialforegoing:machine_frame/advanced",
+            "minecraft:redstone",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            recipe.contains("\"BBB\"") && recipe.contains("\"BCB\"") && recipe.contains("\"RMR\""),
+            "{id}'s recipe is not the jar's BBB/BCB/RMR"
+        );
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json").contains(
+                "\"block.industrialforegoing.mycelial_explosive\": \"Explosive Mycelial Generator\""
+            ),
+            "the jar's Explosive Mycelial Generator name is missing"
         );
     }
 }
