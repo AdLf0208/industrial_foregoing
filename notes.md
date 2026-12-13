@@ -5810,22 +5810,218 @@ slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 34 — the death mycelial generator: `writing-plans` for the FF phase and the pure/glue split cloned from slice 30's frosty surfaces (the same `calculate > 0` predicate form) with the numbers re-gated; `test-driven-development` for the 10 red pure rules (`4 passed, 10 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure and forwarded e2e failure (each logged, each the only scoped-local retry for its exact step), for re-gating the slice-32 skim's death row against the fields at `ce2852db` (200t@20 for all four fuels verified; predicate is `calculate > 0` over rotten_flesh/bone/bone_block/wither_skeleton_skull, not an exact item and not a path substring; `calculate`'s unknown row is `Pair.of(0, 80)`, unreachable through the predicate and coincident with the fallback; `onTick` IS overridden, scoped out as deviation 129), and for the two backgrounded shell waits that turned out to be slot-queue waits, not lost jobs; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-eighth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the present `onTick` stated as a scoped deviation rather than dropped); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
 
+## Slice 35 — the Rocket (Firework) Mycelial Generator (0.2.34, 2026-12-13, SDK 11cd443)
+
+**The slice: gap 9's firework tier** — the fourteenth of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after death (slice 34). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a one-slot fuel container, a server tick and a
+four-way placement Part — no tank (SLOT-only), no renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-firework-slice35.log`
+
+Upstream at `ce2852db4b34af3ab1b9637cff0b327d4bb561d5` (scratch clone read, then deleted; no
+Java copied); the table was re-gated from `FireworkGeneratorType`'s fields, not inherited from
+the slice-26/32 skim prose. Two skim facts did not survive the artefact, as before:
+
+- **The block id is `industrialforegoing:mycelial_rocket`, not `mycelial_firework`** as the
+  brief and slice 34's Next-slice prose stated: `getName()` returns `"rocket"`, and the jar's
+  lang (`Rocket Mycelial Generator`), blockstate, models and recipe all say `mycelial_rocket`
+  (the netherstar precedent of slice 33). The slice is still FireworkGeneratorType's tier.
+- **The predicate FORM is component presence**, a form none of slices 26–34 has taken:
+  `(stack, slot) -> stack.getItem() instanceof FireworkRocketItem && stack.has(FIREWORKS)` —
+  the exact rocket item **and** a present `minecraft:fireworks` component. Not a single exact
+  item alone (netherstar/halitosis), not `calculate > 0` (frosty/death), not a registry-path
+  substring (pink). And the fuel rows are **computed, not a fixed table**: `calculate` returns
+  `Pair.of((int) (80 * power), 60 * flight)` where `power` starts at 1 and multiplies, per
+  explosion in component order, the shape modifier (STAR 1.2, BURST 1.05, CREEPER 1.5,
+  LARGE_BALL 1.1, default 1.01), `(1 + colors/100)`, `(1 + fadeColors/90)`, ×1.6 for a trail
+  and ×1.4 for twinkle. A plain rocket — the prototype `Fireworks(1, [])` an uncomponented
+  stack inherits — is therefore `Pair.of(80, 60)`: 80 ticks at 60 FE/t. `getTimeAndPowerGeneration`
+  copies the stack and `shrink(1)`s — **no crafting-remainder branch** (the pin's
+  `item_crafting_remainder` surface is present but unused by this tier); an empty slot is
+  `Pair.of(0, 80)`, so the failed-start fallback rate is exactly **80 FE/t**; slot size 64.
+  Dead-row check (the frosty lesson): `calculate`'s non-fuel row `Pair.of(0, 0)` is unreachable
+  through the predicate — the predicate requires rocket item + present component, the same
+  pair `calculate` guards on — and it does **not** coincide with the empty-slot fallback: a
+  bypassed non-fuel upstream takes the (0, 0) burn (shrunk, zero ticks, zero rate). This port
+  enforces the predicate at burn start (deviation 130), leaving a bypassed non-fuel untouched
+  at the empty-slot fallback instead (see deviation 130 for the exact difference). The glue
+  reads the stack's *effective* component — its patch value unless the patch removes it
+  (`!minecraft:fireworks`), else the item's declared default through
+  `Host::item_default_component` — because the pin elides the prototype-equal `Fireworks(1, [])`
+  from a plain rocket's patch (`item_data.rs:2433`), so a patch-only read would wrongly refuse
+  every plain rocket.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`; `onTick` is called from every fifth
+  game tick while the smart gate passes and the bar is burning or can start.
+- `FireworkGeneratorType.onTick` **is overridden** (unlike pink/halitosis): Levitation
+  (10 ticks, amplifier 2) to every living entity in the ±3 box. This slice is the brief's
+  gated-fuel minimum, so the levitation aura is scoped out as deviation 132 (the pin surfaces
+  exist: `level_entities_in`, `effect_key`, `ActiveEffect`, `living_add_effect`).
+- `MycelialGeneratorBlock`: `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `B` gunpowder, `C` paper, `M` machine frame advanced (jar recipe agrees).
+- SLOT-only tier, so **no fuel-fluid declared-keys check applies** and no tank is declared.
+  Slimey untouched (deviation 108).
+- Pin surfaces per part at `11cd443` — item identity via `Host::item_key` + `ItemKey` equality
+  for the rocket, the effective component read above (`ItemStack::components` patch with the
+  removal marker, `Host::item_default_component` fallback), `ItemStack::shrink`, BE type,
+  `block_energy`, `block_container`, four-way Part, tick Part, item carry, harness commands —
+  all present; `item_crafting_remainder` is present but unused by this tier (upstream shrinks
+  plainly). No `blocked(<symbol>)`.
+
+### TDD, in order (red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/firework.rs`, `calculate`/`fuel_for`/`tick`/`consume_fuel`/`Shape` bodies
+  `todo!()`): `sdk-test-red-slice35.log` — **3 passed, 18 failed** (firework-filtered forwarded
+  run), every failure `not yet implemented`. Green pure: **21 passed** (`sdk-test-green-slice35.log`).
+
+Green: **644 passed, 0 failed** (618 before + 21 pure + 4 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean on the forwarded re-check after the scoped-local apply that
+followed the forwarded `fmt --check` failure (the logged diffs are in `ladder-fmt-slice35.log`,
+the apply in `ladder-fmt-apply-slice35.log`, the clean re-check in `ladder-fmt-slice35b.log`);
+`tools/verify_content.py` **661 content files OK** (651 before + 10 rocket files).
+`src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-34 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 644 passed, 0 failed (`ladder-test-slice35.log`) |
+| fmt | forwarded `fmt --check` failed (diffs logged); scoped-local apply; forwarded re-check clean (`FMT-CLEAN`) | `ladder-fmt-slice35.log`, `ladder-fmt-apply-slice35.log`, `ladder-fmt-slice35b.log` — the only scoped-local ladder step besides the e2e game legs |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice35.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 699,157 B (`ladder-build-slice35.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.34 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice35.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice35.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice35.log`) |
+| verify_content | local python | 661 content files OK (`ladder-verifycontent-slice35.log`) |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice35.log`); `libindustrialforegoing.so` carries `mycelial_rocket` (7 strings) and `Rocket Generator at` |
+| e2e (first attempt) | forwarded `e2e` | failed at the e2e step itself on the far box (logged, `e2e-slice35-default-forwarded.log`, `CTL is unset`, `EXIT:1`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26–34 — the scoped-local e2e step this slice |
+
+No other forwarded step failed. No `--locked` was used this slice (the forwarded test/clippy
+steps ran `--offline` unlocked, slice 33's precedent, without a refusal).
+
+### In game — phase FG (same default run as FF, EE, ED, EC, EB, EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice35-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Rocket Generator at [540, 101, 0]: 60/100000 FE, progress 79/80, rate 60 FE/t, facing west, input minecraft:firework_rocket, t=15151
+  items: 540, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:firework_rocket"}]
+  one operation: firework_rocket 2 -> 1, buffer 0 -> 60 FE, progress 79/80
+  Rocket Generator at [544, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=15179
+  items: 544, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  Rocket Generator at [548, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input empty, t=15214
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+The saved slot is read back with `data get block … Items` in the leg (2 -> 1 plain rocket; the
+saved entry carries no components compound, the prototype value being elided — the glue's
+effective read is what admitted it). FF stayed green in the same run (`rotten_flesh 2 -> 1,
+buffer 0 -> 20 FE, progress 199/200`), as did EE (`nether_star 2 -> 1, buffer 0 -> 4000 FE,
+progress 2399/2400`), ED (`pink_dye 2 -> 1, buffer 0 -> 135 FE, progress 68/69`), EC, EB, EA
+(`gunpowder 2 -> 1, buffer 0 -> 160 FE, progress 399/400`), DZ (`ender pearl 2 -> 1, buffer
+0 -> 40 FE, progress 1599/1600`), DY (`coal 2 -> 1, buffer 0 -> 80 FE, progress 1599/1600`), DX
+(`lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500`) and DW (`raw_ore_meat 4000 -> 0 mB,
+fermented_ore_meat 0 -> 8000 mB, buffer 40 -> 0 FE`), and the rocket recipe's craft case in
+phase K (`mycelial_rocket x1` from five gunpowder, a paper, the advanced frame and two
+redstone, every ingredient consumed; 31 shaped recipes crafted in that run).
+
+Counterfactual: `SELFTEST=firework` inverts FG's expected buffer rise to 61 FE —
+`FAIL: the buffer one generating tick raises (the artefacts 60 FE/t plain-rocket rate) is 60, expected 61`
+directly above `EXIT:1` (`e2e-slice35-selftest-firework.log`), the FAIL verdict directly above
+`EXIT:1` (the audit slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation
+in `bar()` kept).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_rocket` (block + item) | `tested` — FG places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — FG: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — FG reads 0 → 60 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot fuel container, predicate component-presence (rocket item + present effective fireworks component) | `tested` — FG plain-rocket leg consumes one of two (saved `Items` read back, no components compound: the prototype read admitted it); the stone leg leaves stone ×3 and the buffer untouched |
+| burn start: one rocket for its computed pair (plain rocket 80 ticks at 60 FE/t) | `tested` — FG primed tick reads progress 79/80 at rate 60; a full plain burn runs 80 generating ticks `unit-tested`, the shape/colour/fade/trail/twinkle/flight table `unit-tested` (including the gate's worked creeper row 277 at 120 FE/t) |
+| shrink-only consumption (no crafting remainder) | `tested` — upstream `FireworkGeneratorType` shrinks by one with no remainder branch; the glue's `stack.shrink(1)` is the whole rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — FG non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_rocket x1` from five gunpowder, a paper, `#industrialforegoing:machine_frame/advanced` and redstone, consuming every ingredient |
+| `onTick` levitation aura (±3 box, Levitation 10t amp 2, every fifth tick while burning) | `not ported` — deviation 132 (scoped out of the gated-fuel minimum; pin surfaces exist) |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 131 (as 105/110/112/114/117/120/123/125/128) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other six mycelial tiers | `not ported` — gap 9 narrowed to them (Culinary, Potion, Disenchantment, Crimed, Meatallurgic, and Slimey on deviation 108); the slice-26 gate log lists each tier's fuel and rate |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+130. **The slot predicate is enforced at burn start.** As deviations 109/111/113/116/119/121/124/127:
+    upstream's literal `canStart` counts any stacked item (`count > 0`) and its
+    `getTimeAndPowerGeneration` shrinks one before calling `calculate`; its slot filter
+    (rocket item + present fireworks component) is what keeps a non-fuel out in normal play. A
+    stone that reached the slot by another path would be shrunk for a `Pair.of(0, 0)` burn
+    upstream — zero ticks at zero rate. This port instead requires the component-presence row
+    to start (`Machine::can_start`), so a bypassed non-fuel (or a rocket whose component a
+    removal patch struck) is left in the slot untouched and the failed start takes the
+    empty-slot fallback `Pair.of(0, 80)` — stated exactly (here the unstated upstream burn and
+    this port agree on the zero-length bar; they differ in the rate, 0 against 80, and in
+    whether the item shrinks). A user notices nothing in normal play.
+131. **No neighbour FE push.** As deviations 105/110/112/114/117/120/123/125/128: the buffer is
+    declared extract-only on every face but the tick does not push into neighbouring storages.
+132. **No `onTick` levitation aura.** Upstream's `FireworkGeneratorType.onTick` applies
+    Levitation (10 ticks, amplifier 2) to every living entity in the ±3 box, every fifth game
+    tick while the smart gate passes and the generator can start or is burning. The pin surfaces
+    exist (`level_entities_in`, `effect_key`, `ActiveEffect`, `living_add_effect`, as frosty's
+    gate recorded for deviation 118), but this slice is the brief's gated-fuel minimum over the
+    SLOT-only generator surfaces shared with the other tiers, so the aura is not ported. A user
+    notices: entities near a burning rocket generator are not levitated.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.34` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **699,157 B**, 727 entries, no packed `Cargo.lock` |
+| SHA-256 | `87d30627396c055a1e14a5dfbe26745ab5014cae6ad5e984b57f14ba97ef0434` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.34 update
+
+> Adds the **Rocket Mycelial Generator** (`industrialforegoing:mycelial_rocket`), the fourteenth
+> tier of the sixteen mycelial generators and a SLOT-only sibling of slice 34's death tier: a
+> four-way generator with a 100,000 FE buffer it fills (nothing may be pushed into it) and one
+> fuel slot whose predicate is component presence — a firework rocket item carrying a present
+> fireworks component (a plain rocket's component is its item default). The burn pair is
+> computed from that component, `(int)(80 x power)` ticks at `60 x flight` FE a tick, where
+> power multiplies each explosion's shape, colours, fades, trail and twinkle; a plain rocket
+> therefore burns 80 ticks at 60 FE a tick, shrinking one rocket at burn start. Proven in
+> game: seeded with two plain rockets and a primed full bar, one tick shows the saved slot at
+> one rocket, the buffer at exactly 60 FE and the bar at 79 of 80; a stone in the slot or an
+> empty slot leaves buffer and slot untouched at the 80 FE/t fallback rate; and its shaped
+> recipe (five gunpowder, a paper, the advanced frame, redstone) crafts in the table. The
+> levitation aura around a burning generator is not ported. The other six tiers are not
+> ported. `src/runtime.rs` is unchanged, byte for byte; the new pure rules live in
+> `src/firework.rs` and the glue in `src/fireworknet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.34 to the retained MR
+> (PR #2083) is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 35 — the rocket mycelial generator: `writing-plans` for the FG phase and the pure/glue split cloned from slice 34's death surfaces with the numbers re-gated; `test-driven-development` for the 18 red pure rules (`3 passed, 18 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure and forwarded e2e failure (each logged, each the only scoped-local retry for its exact step), for re-gating the skim's firework row against the fields at `ce2852db` (plain rocket 80t@60 computed, not a fixed table; predicate is component presence — rocket item plus a present effective fireworks component — not an exact item, not `calculate > 0`, not a path substring; `calculate`'s non-fuel row is `Pair.of(0, 0)`, unreachable through the predicate and not coincident with the empty-slot fallback; no crafting-remainder branch; the block id is `mycelial_rocket`, not the brief's `mycelial_firework`; `onTick` IS overridden, scoped out as deviation 132), and for the prototype-elided plain rocket, whose effective component the glue reads through `item_default_component` rather than the patch alone; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-ninth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the present `onTick` stated as a scoped deviation rather than dropped); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Firework mycelial tier** (`industrialforegoing:mycelial_firework`) — gap 9 narrowed by
-slice 34 to the other seven tiers, and the fourteenth in `IMycelialGeneratorType.TYPES`, next
-after death. It fits **machines** reusing the SLOT-only generator surfaces (block entity type,
-extract-only buffer, one-slot container, four-way Part, tick) with `FireworkGeneratorType`'s
+**The Crimed mycelial tier** (`industrialforegoing:mycelial_crimed`) — gap 9 narrowed by
+slice 35 to the other six tiers, and the fifteenth in `IMycelialGeneratorType.TYPES`, next
+after rocket. It fits **machines** reusing the SLOT-only generator surfaces (block entity type,
+extract-only buffer, one-slot container, four-way Part, tick) with `CrimedGeneratorType`'s
 table (fields to re-gate at `ce2852db` in the slice: its slot predicate's FORM — exact item,
-`calculate > 0`, or path/tag match — its fuel rows, any crafting-remainder branch for rocket
-items, the fallback, and any `onTick`; the slice-26 skim's row is a guess until re-gated, as
-frosty's and death's were). Gate first per part at `11cd443` (SLOT-only — no fuel-fluid
-declared-keys check), then TDD red. The in-game assertion would seed two of the gated fuel
-item, prime the bar full under tick freeze, step one tick, and assert from the parsed `info`
-line plus `data get block` that the slot fell by one (2 -> 1), the buffer rose by exactly the
-gated rate and the bar reads burn-time minus one; a non-fuel or empty slot leaves buffer, slot
-and bar untouched at the gated fallback rate (stated from the artefact, with the dead-row
-check frosty taught); `SELFTEST=firework` inverts the expected buffer delta.
+`calculate > 0`, component presence, or path/tag match — its fuel rows, any crafting-remainder
+branch, the fallback, and any `onTick`; the slice-26 skim's row is a guess until re-gated, as
+rocket's was). Gate first per part at `11cd443` (SLOT-only — no fuel-fluid declared-keys check),
+then TDD red. The in-game assertion would seed two of the gated fuel item, prime the bar full
+under tick freeze, step one tick, and assert from the parsed `info` line plus `data get block`
+that the slot fell by one (2 -> 1), the buffer rose by exactly the gated rate and the bar reads
+burn-time minus one; a non-fuel or empty slot leaves buffer, slot and bar untouched at the
+gated fallback rate (stated from the artefact, with the dead-row check frosty taught);
+`SELFTEST=crimed` inverts the expected buffer delta.
 (Slimey, the second tier in `TYPES`, still waits on deviation 108's undeclared milk fluid
 key; untouched.)
 

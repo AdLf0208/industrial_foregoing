@@ -53,6 +53,8 @@ pub mod explosive;
 pub mod explosivenet;
 pub mod fermentation;
 pub mod fermentationnet;
+pub mod firework;
+pub mod fireworknet;
 pub mod fluidbase;
 pub mod fluidchain;
 pub mod fluidcollector;
@@ -292,6 +294,11 @@ impl Hooks for Mod {
         // `calculate > 0` over four fuels at one rate): its extract-only buffer, one fuel
         // slot and tick. No tank.
         deathnet::declare(r);
+        // The rocket (firework) mycelial generator (slice 35, the SLOT-only tier whose
+        // predicate is component presence — rocket item plus a present fireworks
+        // component — with the burn pair computed from that component): its
+        // extract-only buffer, one fuel slot and tick. No tank.
+        fireworknet::declare(r);
         // Its own recipe type **and** the read-only serializer for it: the game refuses a file
         // whose type has no serializer ("unregistered recipe serializer
         // industrialforegoing:dissolution_chamber", measured in game), and API 36's machine route
@@ -549,6 +556,12 @@ impl Hooks for Mod {
                 deathnet::has_contents(&saved),
                 deathnet::item(),
                 deathnet::carried_patch(&saved),
+            )
+        } else if block == fireworknet::BLOCK {
+            (
+                fireworknet::has_contents(&saved),
+                fireworknet::item(),
+                fireworknet::carried_patch(&saved),
             )
         } else {
             return Flow::Continue;
@@ -814,6 +827,11 @@ impl Hooks for Mod {
         // The death mycelial generator (slice 34): its readout and FE/bar setters.
         if current_block(host, pos).as_deref() == Some(deathnet::BLOCK) {
             death_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The rocket mycelial generator (slice 35): its readout and FE/bar setters.
+        if current_block(host, pos).as_deref() == Some(fireworknet::BLOCK) {
+            firework_command(host, invocation, pos, sub);
             return Flow::Cancel;
         }
         if sub == "fluid" {
@@ -2379,6 +2397,43 @@ fn death_command(
     }
 }
 
+/// The rocket mycelial generator's harness commands (`fireworknet`'s readout and FE/bar
+/// setters). Upstream has no commands; these are the numbers its GUI would show.
+fn firework_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = fireworknet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::firework::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => ("ticks", i32::MAX, "ticks of bar", KEY_PROGRESS),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = fireworknet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Rocket Generator at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a rocket generator.")
+                },
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
 /// The plant gatherer's own harness commands: its readout and the FE and bar setters that let
 /// the in-game leg force exactly one attempt.
 fn plantgather_command(
@@ -3302,6 +3357,7 @@ mod content {
                 "mycelial_pink",
                 "mycelial_netherstar",
                 "mycelial_death",
+                "mycelial_rocket",
             ]
             .map(|id| format!("industrialforegoing:{id}")),
         );
@@ -5451,6 +5507,74 @@ mod content {
                 "\"block.industrialforegoing.mycelial_death\": \"Death Mycelial Generator\""
             ),
             "the jar's Death Mycelial Generator name is missing"
+        );
+    }
+
+    #[test]
+    fn the_rocket_generator_is_carried() {
+        let id = "mycelial_rocket";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("mycelial_generator")
+                && model.contains("generator_front_rocket")
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_front_rocket.png"
+                )
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_side_rocket.png"
+                )
+                && has("assets/industrialforegoing/textures/block/generators/generator_side.png"),
+            "{id}'s model chain does not name carried generator textures"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        for ingredient in [
+            "minecraft:gunpowder",
+            "minecraft:paper",
+            "#industrialforegoing:machine_frame/advanced",
+            "minecraft:redstone",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            recipe.contains("\"BBB\"") && recipe.contains("\"BCB\"") && recipe.contains("\"RMR\""),
+            "{id}'s recipe is not the jar's BBB/BCB/RMR"
+        );
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json").contains(
+                "\"block.industrialforegoing.mycelial_rocket\": \"Rocket Mycelial Generator\""
+            ),
+            "the jar's Rocket Mycelial Generator name is missing"
         );
     }
 }
