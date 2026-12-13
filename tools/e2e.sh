@@ -51,7 +51,15 @@
 # (the sewage chain, slice 15); SELFTEST=plantfert flips DN's crop age by one (the plant
 # fertilizer, slice 16); SELFTEST=plantgather flips DO's wheat count by one (the plant
 # gatherer, slice 17); SELFTEST=plantsower flips DP's planted crop state to an age-1 wheat
-# (the plant sower, slice 18).
+# (the plant sower, slice 18); SELFTEST=fluidplacer flips DQ's written fluid to lava (the
+# fluid placer, slice 19); SELFTEST=blockplacer flips DR's placed block to dirt (the
+# block placer, slice 20); SELFTEST=blockbreaker flips DS's routed drop id to dirt (the
+# block breaker, slice 21); SELFTEST=fluidcollector flips DT's collected fluid id to lava (the
+# fluid collector, slice 22); SELFTEST=fluidsieving flips DU's declared dust to dirt (the fluid
+# sieving machine, slice 23); SELFTEST=washing flips DV's declared output fluid to lava (the
+# washing factory, slice 24); SELFTEST=fermentation flips DW's declared output fluid to lava (the
+# fermentation station, slice 25); SELFTEST=mycelial flips DX's buffer rise from the artefacts
+# 50 FE/t plain rate to 51 (the magma mycelial generator, slice 26).
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${IF_DEBUG:-}" ] || set -x
@@ -105,8 +113,10 @@ rm -f "$SOCK"
 
 ctl() { "$CTL" --socket "$SOCK" --timeout 180 "$@"; }
 say() { ctl chat "/$1" >/dev/null; }
-fail() { echo "FAIL: $*" >&2; ctl logs --lines 60 >&2 || true; exit 1; }
-on_error() { echo "FAIL: line $1: '$2' exited $?" >&2; ctl logs --lines 40 >&2 || true; }
+# Diagnostics first, verdict last: check-slice.py reads the verdict from the
+# log tail, so the 60-line dump after FAIL hid slice 25's counterfactual.
+fail() { ctl logs --lines 60 >&2 || true; echo "FAIL: $*" >&2; exit 1; }
+on_error() { ctl logs --lines 40 >&2 || true; echo "FAIL: line $1: '$2' exited $?" >&2; }
 trap 'on_error "$LINENO" "$BASH_COMMAND"' ERR
 
 cleanup() {
@@ -3676,9 +3686,18 @@ expect "the immature machine's output" "$PG_OUTPUT" empty
 echo "  immature crop behind the other box: output empty, 10000 FE untouched"
 
 # One forced bar on the mature box: one harvest, the crop's own drops in the output, 400 FE spent.
+# Prime both fields with the world frozen so no tick can spend the FE or fall the bar between the
+# two writes; the single stepped tick is the one harvest. The bar is then read in that same tick,
+# because the 12-tick cooldown expires while `pg_info` retries (it read 35/40 = the idle 40 bar).
+ctl command "tick freeze" >/dev/null
 pgay "$PGX" 101 0 energy 10000
 pgay "$PGX" 101 0 progress 1
-ctl wait 6 >/dev/null
+ctl command "tick step 1" >/dev/null
+pg_info "$PGX" 101 0
+ctl command "tick unfreeze" >/dev/null
+expect "the FE one harvest spends (PlantGathererConfig.powerPerOperation)" "$PG_ENERGY" 9600
+[ "$PG_PROGRESS" -ge 1 ] && [ "$PG_PROGRESS" -le 12 ] \
+    || fail "the cooldown after a harvest is $PG_PROGRESS, expected 1..12 (floor(40*0.3))"
 PG_ITEMS=$(pg_items "$PGX" 101 0)
 echo "  Items: $PG_ITEMS"
 PG_IDS=$(echo "$PG_ITEMS" | grep -o 'id: "[^"]*"' | sed 's/id: //' | tr '\n' ' ')
@@ -3706,10 +3725,6 @@ case "$PG_STATE" in
 esac
 [ "$(block_name "$((PGX + 1))" 101 0)" = "minecraft:air" ] \
     || fail "the harvested cell is not air: $(block_name "$((PGX + 1))" 101 0)"
-pg_info "$PGX" 101 0
-expect "the FE one harvest spends (PlantGathererConfig.powerPerOperation)" "$PG_ENERGY" 9600
-[ "$PG_PROGRESS" -ge 1 ] && [ "$PG_PROGRESS" -le 12 ] \
-    || fail "the cooldown after a harvest is $PG_PROGRESS, expected 1..12 (floor(40*0.3))"
 echo "  one harvest: wheat x1 and seeds x1 in the output, crop removed, 400 FE, floor(40*0.3) bar"
 
 echo "== DP: the plant sower plants one seed two blocks above, for 1000 FE =="
@@ -3845,4 +3860,1029 @@ ps_info "$PSX2" 101 0
 expect "the uncharged buffer spends nothing" "$PS_ENERGY" 0
 echo "  empty input with no power: farmland and FE untouched"
 
-echo "PASS: a placed machine is empty with no sources and faces its placer; two sources condense 200 mB for exactly 1,000 FE and one condenses nothing; without 1,000 FE two sources give half for free; three and six sources give 300 and 600 mB; a nearly full tank stops at 16,000 mB while still spending the FE; the declared tank drains 400 mB of water through the fluid handler; and left alone the machine keeps condensing on its own 10-tick bar; the Core ids of these slices register and read back, the four frames place and read back, an unregistered item and block id are refused, and a frame broken in survival drops itself; the condensator crafts from the tags (#c:plastics, #c:gears/iron, machine_frame/pity) with the grid empty afterwards while slice 2's stand-ins stay empty, the pity frame and the three gears craft, all 16 lens recolours craft from the lens tag and c:dyes with the player's counts before and after, the mob duplicator crafts from #c:plastics and machine_frame/advanced, and the Mob Imprisonment Tool crafts from plastic and a ghast tear; a machine broken with 7,000 FE and 5,000 mB comes back with exactly those numbers on the item it dropped; a seated speed augment of 4 makes the bar fall four a tick where an empty slot falls one, a second speed augment is refused and stays in the hand, an efficiency augment of 0.8 shortens the bar to 80 with an 8-tick cooldown at the same 1,000 FE, and both augments travel on the machine's item; the dissolution chamber places and faces its placer, reads its own recipe type from this package's data (25 files), holds its own fluids in a declared tank the capability reports back, runs the white lens recipe in exactly 100 ticks for 9,000 FE and 250 mB of latex, does nothing with an empty tank and starts when 250 mB arrive, empties its output into a hopper and a barrel, runs the simple machine frame's 300 ticks at exactly 90 FE a tick, makes the advanced frame from #c:plastics, the crafted #c:gears/diamond gear and the simple frame, and a broken chamber carries its buffer and latex back on its item; and the latex chain: a fluid extractor works on the oak log behind it, giving 2 mB for free and 6 mB for 500 FE, nothing at all when the block behind it is stone, and — on its eighth hit — consuming the log into a stripped one and bursting 400 mB that drain back out of its declared tank, where a roll over its break chance moves nothing; a latex processing unit takes 1,000 mB of latex through the command path and 1,000 mB of water through the declared capability (which refuses the mod fluid, so no fluid move can fill it), turns 750 mB of latex and 500 mB of water into one dry rubber for 2,000 FE, a hopper feeds that rubber into a furnace which smelts it into one plastic, and a broken unit carries its latex, water and buffer back on its item; and the laser drill: placed above its ore base it faces up and finds it, reads the base's own ten-recipe table, resolves no ore in the End's biome and the emerald recipe at weight 1 in a mountain one, a lime lens raises that weight to 9, one completed base bar yields the recipe's emerald ore for exactly 1,000 FE while the same charge in the End's own biome yields nothing, and — with the add-on's own laser_drill_ore file and biome tag installed as its package ships them — the base's table reads 11/11 and that recipe runs, yielding one echo shard; a broken base carries its output slots back on its item; and the fluid laser base, under its own drill, answers no recipe without the wither its ether file names and leaves the tank empty while the drill still pays 1,000 FE, then with a wither in its box one completed bar yields 10 mB of industrialforegoing:ether_gas into the tank the declared capability reports, a second bar adds ten more, the tank drains through that capability, and the dissolution chamber runs its one carried recipe naming ether gas (supreme_machine_frame, 135 mB) to the product; and the mob slaughter factory: placed facing its placer it is empty, a bar with no mob in the working area kills nothing and spends no FE, a cow in the box is killed for 10 mB of meat and 200 mB of pink slime for exactly 400 FE (both tanks reported back by the declared capability), the same box with no FE leaves a villager alive and adds nothing, 5,000 FE then kills the villager for 400 mB of meat and 20 mB of pink slime, both tanks drain through the capability, the factory's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/pity, the pink slime block crafts from nine pink slime and gives them back shapeless and drops itself, a broken factory carries both tanks and its buffer back on its item, and the dissolution chamber runs the jar's only outputFluid recipe — 300 mB of pink slime and a glass pane for one pink slime ball and 150 mB of minecraft:water in its output tank; and the fluid laser base's dimension-and-depth pair: the lava recipe's band at depth 11 answers no recipe in the End (the dimension filter), in the Nether at depth 0 it answers none and leaves an empty tank, and at depth 11 in the Nether one completed bar of the drill fills the tank with 100 mB of minecraft:lava, reported by the declared capability, for 1,000 FE; and the mob crusher: placed facing its placer it is empty, a bar with no mob spends nothing, a cow in its box is killed for its own experience at 20 mB a point (1-3 points, so 20, 40 or 60 mB) for exactly 50 FE, its loot lands in the machine's 18-slot output instead of the floor and a hopper under it pulls that loot into a barrel, the same box with no FE leaves the cow alive and adds nothing, the crusher's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/advanced, and a broken crusher carries its essence, its buffer and its last kill's experience back on its item; and the mob duplicator: its tool captures a cow and the machine reads its type and 120 mB cost, one operation with 120 mB in the tank spawns exactly one cow for 5,000 FE, the same box with 0 essence spawns nothing and spends no FE, 33 cows in the working area refuse the attempt while holding both the charge and the essence, the tool releases its cow on a block face and empties itself, and a broken duplicator's item carries its buffer and tank while its tool drops beside it; and the Mob Imprisonment Tool crafts from #c:plastics and a ghast tear; and the animal rancher: placed facing its placer it is empty with its working area the single block behind it, a cow there fills its 8,000 mB tank with 1,000 mB of industrialforegoing:milk and the declared capability reports it, for exactly 400 FE; a red sheep there gives one wool of its colour into the 15-slot output (the pinned nextInt(3) of 0) and is left with Sheared: 1b, so the same box again produces nothing and spends nothing; an empty box spends nothing and rests the bar full; 399 FE refuses a cow it could otherwise milk; a squid's black dye needs a free output slot, four passing draws and 400 FE (a full container and four failing draws each refuse it); the tank drains 1,000 mB of milk through the declared capability; and a broken rancher's item carries its buffer and tank while its output drops beside it; and the Animal Rancher crafts from #c:plastics, a bucket, shears, #c:gears/gold and machine_frame/pity; and the review's four: a broken latex processing unit's item carries its own machine data and no Items while the five dry rubber in its slots drop themselves, a named stack keeps its name and its count when a cow's plain beef arrives (and a named, damaged sword beside it keeps its 17), a full output container puts the cow's reward on the floor instead of losing it, and a fluid laser base at depth 300 runs no recipe and leaves the wither in its box at full health; and the sewage chain: a sewer places facing its placer with an empty tank, an empty pen adds no sewage and spends no FE, one NoAI cow in the block above adds exactly 50 mB of industrialforegoing:sewage (reported by the block entity and the declared capability) for 20 FE, and the composter turns 1,000 mB of sewage into one industrialforegoing:fertilizer in its 12-slot output over 100 ticks for 4,000 FE; and the plant fertilizer: placed facing its placer it points at the single block behind it, an equally powered box with no fertilizer leaves a cocoa crop at age 0 and keeps all 10,000 FE, and one fertilizer grows the crop exactly 0 -> 1 on a 50-tick bar for exactly 1,000 FE, consumes the one input and rests at the floor(50 * 0.25) = 12-tick cooldown; the plant gatherer harvests the mature wheat behind it into its 15-slot output for exactly 400 FE and leaves an immature crop untouched; and the plant sower: its own shaped recipe crafts from #c:plastics, a flower pot, pistons, a pity frame, redstone and #c:gears/iron, it places facing its placer and points two blocks above itself with the soil one above, one wheat seed there plants minecraft:wheat[age=0] for exactly 1,000 FE and consumes the seed, an empty input with power leaves the cell and the farmland as they were but still spends the artefact's 20 FE powered miss, and an uncharged buffer plants nothing and spends nothing"
+echo "== DQ: the fluid placer writes one bucket for 1000 FE, an empty tank writes nothing =="
+FP_ID=industrialforegoing:fluid_placer
+FPX=350
+FPX2=353
+FP_T=0
+
+fp_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FPX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FPX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the fluid placer arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FPX - 4)) 100 -4 $((FPX2 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FPX - 4)) 101 -4 $((FPX2 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FPX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the fluid placer arena transfer"
+    [ "$(block_name "$FPX" 100 0)" = "minecraft:stone" ] || fail "the fluid placer arena floor is not stone"
+}
+
+fpsay() { # fpsay X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+fp_info() { # fp_info X Y Z
+    local x=$1 y=$2 z=$3 pattern='\[CHAT\] Fluid Placer at ' line="" best="" best_t=-999999 t cand source attempt
+    for attempt in $(seq 1 30); do
+        say "industrialforegoing info $x $y $z"
+        ctl wait 2 >/dev/null
+        sleep 0.2
+        for source in logs messages; do
+            if [ "$source" = logs ]; then
+                cand=$(ctl logs --lines 600 | grep -E "$pattern" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+            else
+                cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Fluid Placer at " | tail -1 || true)
+            fi
+            [ -n "$cand" ] || continue
+            t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+            [ -n "$t" ] || continue
+            if [ "$t" -gt "$best_t" ]; then
+                best=$cand
+                best_t=$t
+            fi
+        done
+        if [ -n "$best" ] && [ "$best_t" -gt "$FP_T" ]; then
+            line=$best
+            break
+        fi
+    done
+    FP_T=$best_t
+    FP_LINE=$line
+    [ -n "$FP_LINE" ] || fail "no fresh /industrialforegoing info reply for a fluid placer"
+    eval "$(python3 "$PORT/tools/parse_fluidplacer.py" "$FP_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the fluid placer info line did not parse: $FP_LINE"
+    echo "  $FP_LINE" >&2
+}
+
+fp_state() { # fp_state X Y Z
+    ctl block "$1" "$2" "$3" | jq -r '.state // .name // empty'
+}
+
+fp_arena
+place_any "$FPX" 101 0 "$FP_ID"
+place_any "$FPX2" 101 0 "$FP_ID"
+fp_info "$FPX" 101 0
+expect "the fluid placer block" "$(block_name "$FPX" 101 0)" "$FP_ID"
+expect "the fluid placer facing" "$FP_FACING" west
+expect "the pointed cell" "$FP_PX" "$((FPX + 1))"
+expect "the pointed cell before" "$(fp_state "$((FPX + 1))" 101 0)" minecraft:air
+
+fpsay "$FPX" 101 0 fluid water 2000
+fpsay "$FPX" 101 0 energy 10000
+fpsay "$FPX" 101 0 progress 1
+ctl wait 2 >/dev/null
+# The cooldown is floor(100 * 1) = 100 ticks, far longer than the read chain; read the exact FE
+# and tank first, then the cell, so a later attempt cannot muddy the numbers.
+fp_info "$FPX" 101 0
+expect "the FE one placement spends (FluidPlacerConfig.powerPerOperation)" "$FP_ENERGY" 9000
+expect "the mB one placement drains (FluidType.BUCKET_VOLUME)" "$FP_MB" 1000
+[ "$FP_PROGRESS" -ge 1 ] && [ "$FP_PROGRESS" -le 100 ] \
+    || fail "the cooldown after a placement is $FP_PROGRESS, expected 1..100"
+WANT_FLUID=minecraft:water
+if [ "$SELFTEST" = fluidplacer ]; then
+    echo "(selftest: asserting lava was placed, not water)"
+    WANT_FLUID=minecraft:lava
+fi
+expect "the fluid written at the pointed cell" "$(block_name "$((FPX + 1))" 101 0)" "$WANT_FLUID"
+echo "  one bucket: water at the pointed cell, tank 2000 -> 1000 mB, 1000 FE, floor(100 * 1) bar"
+
+# The empty tank: `WorkAction(1, 0)` — the cell stays air and the buffer and tank keep their values.
+fpsay "$FPX2" 101 0 fluid water 0
+fpsay "$FPX2" 101 0 energy 10000
+fpsay "$FPX2" 101 0 progress 1
+ctl wait 2 >/dev/null
+expect "the empty tank leaves the cell air" "$(fp_state "$((FPX2 + 1))" 101 0)" minecraft:air
+fp_info "$FPX2" 101 0
+expect "the empty tank spends no FE" "$FP_ENERGY" 10000
+expect "the empty tank stays empty" "$FP_MB" 0
+echo "  empty tank: cell stays air, FE and tank untouched"
+
+echo "== DR: the block placer places one block for 1000 FE, an empty input writes nothing =="
+BP_ID=industrialforegoing:block_placer
+BPX=360
+BPX2=363
+BP_T=0
+
+bp_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((BPX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$BPX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the block placer arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((BPX - 4)) 100 -4 $((BPX2 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((BPX - 4)) 101 -4 $((BPX2 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((BPX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the block placer arena transfer"
+    [ "$(block_name "$BPX" 100 0)" = "minecraft:stone" ] || fail "the block placer arena floor is not stone"
+}
+
+bpsay() { # bpsay X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+bp_info() { # bp_info X Y Z
+    local x=$1 y=$2 z=$3 pattern='\[CHAT\] Block Placer at ' line="" best="" best_t=-999999 t cand source attempt
+    for attempt in $(seq 1 30); do
+        say "industrialforegoing info $x $y $z"
+        ctl wait 2 >/dev/null
+        sleep 0.2
+        for source in logs messages; do
+            if [ "$source" = logs ]; then
+                cand=$(ctl logs --lines 600 | grep -E "$pattern" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+            else
+                cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Block Placer at " | tail -1 || true)
+            fi
+            [ -n "$cand" ] || continue
+            t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+            [ -n "$t" ] || continue
+            if [ "$t" -gt "$best_t" ]; then
+                best=$cand
+                best_t=$t
+            fi
+        done
+        if [ -n "$best" ] && [ "$best_t" -gt "$BP_T" ]; then
+            line=$best
+            break
+        fi
+    done
+    BP_T=$best_t
+    BP_LINE=$line
+    [ -n "$BP_LINE" ] || fail "no fresh /industrialforegoing info reply for a block placer"
+    eval "$(python3 "$PORT/tools/parse_blockplacer.py" "$BP_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the block placer info line did not parse: $BP_LINE"
+    echo "  $BP_LINE" >&2
+}
+
+bp_arena
+place_any "$BPX" 101 0 "$BP_ID"
+place_any "$BPX2" 101 0 "$BP_ID"
+bp_info "$BPX" 101 0
+expect "the block placer block" "$(block_name "$BPX" 101 0)" "$BP_ID"
+expect "the block placer facing" "$BP_FACING" west
+expect "the pointed cell" "$BP_PX" "$((BPX + 1))"
+expect "the pointed cell before" "$(block_name "$((BPX + 1))" 101 0)" minecraft:air
+
+# `SidedInventoryComponent("input", …, 3 * 6, 0)`: 18 slots; put one stone in slot 0 through the
+# command path (the pin's `item replace block … container.0`), then force one bar.
+ctl command "execute in minecraft:the_end run item replace block $BPX 101 0 container.0 with minecraft:stone 1" >/dev/null
+ctl wait 4 >/dev/null
+bp_info "$BPX" 101 0
+expect "the input before" "$BP_INPUT" "1x minecraft:stone"
+bpsay "$BPX" 101 0 energy 10000
+bpsay "$BPX" 101 0 progress 1
+ctl wait 2 >/dev/null
+# The 100-tick cooldown is far longer than the read chain; read the FE first, then the cell.
+bp_info "$BPX" 101 0
+expect "the FE one placement spends (BlockPlacerConfig.powerPerOperation)" "$BP_ENERGY" 9000
+[ "$BP_PROGRESS" -ge 1 ] && [ "$BP_PROGRESS" -le 100 ] \
+    || fail "the cooldown after a placement is $BP_PROGRESS, expected 1..100"
+expect "the input consumed" "$BP_INPUT" empty
+WANT_BLOCK=minecraft:stone
+if [ "$SELFTEST" = blockplacer ]; then
+    echo "(selftest: asserting dirt was placed, not stone)"
+    WANT_BLOCK=minecraft:dirt
+fi
+expect "the block written at the pointed cell" "$(block_name "$((BPX + 1))" 101 0)" "$WANT_BLOCK"
+echo "  one block: stone at the pointed cell, the input consumed, 1000 FE, floor(100 * 1) bar"
+
+# The empty input: `WorkAction(1, 0)` — the cell stays air and the buffer keeps its charge.
+bpsay "$BPX2" 101 0 energy 10000
+bpsay "$BPX2" 101 0 progress 1
+ctl wait 2 >/dev/null
+expect "the empty input leaves the cell air" "$(block_name "$((BPX2 + 1))" 101 0)" minecraft:air
+bp_info "$BPX2" 101 0
+expect "the empty input spends no FE" "$BP_ENERGY" 10000
+expect "the empty input stays empty" "$BP_INPUT" empty
+echo "  empty input: cell stays air, FE and input untouched"
+
+echo "== DS: the block breaker breaks one block for 1000 FE, an empty cell leaves everything untouched =="
+BB_ID=industrialforegoing:block_breaker
+BBX=370
+BBX2=373
+BB_T=0
+
+bb_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((BBX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$BBX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the block breaker arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((BBX - 4)) 100 -4 $((BBX2 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((BBX - 4)) 101 -4 $((BBX2 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((BBX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the block breaker arena transfer"
+    [ "$(block_name "$BBX" 100 0)" = "minecraft:stone" ] || fail "the block breaker arena floor is not stone"
+}
+
+bbsay() { # bbsay X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+bb_info() { # bb_info X Y Z
+    local x=$1 y=$2 z=$3 pattern='\[CHAT\] Block Breaker at ' line="" best="" best_t=-999999 t cand source attempt
+    for attempt in $(seq 1 30); do
+        say "industrialforegoing info $x $y $z"
+        ctl wait 2 >/dev/null
+        sleep 0.2
+        for source in logs messages; do
+            if [ "$source" = logs ]; then
+                cand=$(ctl logs --lines 600 | grep -E "$pattern" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+            else
+                cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Block Breaker at " | tail -1 || true)
+            fi
+            [ -n "$cand" ] || continue
+            t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+            [ -n "$t" ] || continue
+            if [ "$t" -gt "$best_t" ]; then
+                best=$cand
+                best_t=$t
+            fi
+        done
+        if [ -n "$best" ] && [ "$best_t" -gt "$BB_T" ]; then
+            line=$best
+            break
+        fi
+    done
+    BB_T=$best_t
+    BB_LINE=$line
+    [ -n "$BB_LINE" ] || fail "no fresh /industrialforegoing info reply for a block breaker"
+    eval "$(python3 "$PORT/tools/parse_blockbreaker.py" "$BB_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the block breaker info line did not parse: $BB_LINE"
+    echo "  $BB_LINE" >&2
+}
+
+bb_items() { # bb_items X Y Z
+    ctl command "data get block $1 $2 $3 Items" | jq -r '.chat[0] // empty'
+}
+
+bb_arena
+place_any "$BBX" 101 0 "$BB_ID"
+place_any "$BBX2" 101 0 "$BB_ID"
+bb_info "$BBX" 101 0
+expect "the block breaker block" "$(block_name "$BBX" 101 0)" "$BB_ID"
+expect "the block breaker facing" "$BB_FACING" west
+expect "the pointed cell" "$BB_PX" "$((BBX + 1))"
+expect "the output before" "$BB_OUTPUT" empty
+
+# The artefact's `RangeType.BEHIND` works the cell opposite `facing`: stone, one block above the floor.
+ctl command "execute in minecraft:the_end run setblock $((BBX + 1)) 101 0 minecraft:stone" >/dev/null
+ctl wait 3 >/dev/null
+expect "the pointed cell before" "$(block_name "$((BBX + 1))" 101 0)" minecraft:stone
+
+bbsay "$BBX" 101 0 energy 10000
+bbsay "$BBX" 101 0 progress 1
+ctl wait 2 >/dev/null
+# The 100-tick cooldown is far longer than the read chain; read the FE first, then the cell.
+bb_info "$BBX" 101 0
+expect "the FE one break spends (BlockBreakerConfig.powerPerOperation)" "$BB_ENERGY" 9000
+[ "$BB_PROGRESS" -ge 1 ] && [ "$BB_PROGRESS" -le 100 ] \
+    || fail "the cooldown after a break is $BB_PROGRESS, expected 1..100"
+expect "the broken cell" "$(block_name "$((BBX + 1))" 101 0)" minecraft:air
+BB_ITEMS=$(bb_items "$BBX" 101 0)
+echo "  Items: $BB_ITEMS"
+BB_SLOT0=$(python3 "$PORT/tools/parse_blockbreaker.py" --slot0 "$BB_ITEMS")
+BB_SLOT0_ID=${BB_SLOT0%%|*}
+BB_SLOT0_COUNT=${BB_SLOT0##*|}
+WANT_DROP=minecraft:stone
+if [ "$SELFTEST" = blockbreaker ]; then
+    echo "(selftest: asserting dirt was routed into container.0, not stone)"
+    WANT_DROP=minecraft:dirt
+fi
+expect "the drop id in container.0" "$BB_SLOT0_ID" "$WANT_DROP"
+expect "the drop count in container.0" "$BB_SLOT0_COUNT" 1
+echo "  one block: air at the pointed cell, one $WANT_DROP in container.0, 1000 FE, floor(100 * 1) bar"
+
+# The empty cell: `WorkAction(1, 0)` — the buffer, the cell and the output keep their values.
+bbsay "$BBX2" 101 0 energy 10000
+bbsay "$BBX2" 101 0 progress 1
+ctl wait 2 >/dev/null
+expect "the empty cell stays air" "$(block_name "$((BBX2 + 1))" 101 0)" minecraft:air
+bb_info "$BBX2" 101 0
+expect "the empty cell spends no FE" "$BB_ENERGY" 10000
+expect "the empty cell keeps the output empty" "$BB_OUTPUT" empty
+echo "  empty cell: cell air, FE and output untouched"
+
+echo "== DT: the fluid collector clears a source and fills its tank for 1000 FE, an empty cell stays untouched =="
+FC_ID=industrialforegoing:fluid_collector
+FCX=380
+FCX2=384
+FC_T=0
+
+fc_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FCX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FCX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the fluid collector arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FCX - 4)) 100 -4 $((FCX2 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FCX - 4)) 101 -4 $((FCX2 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    # A one-cell stone basin around each pointed cell: the water source cannot flow away before
+    # the machine clears it, and the cleared cell stays air instead of being refilled by a flow.
+    local bx
+    for bx in $((FCX + 1)) $((FCX2 + 1)); do
+        ctl command "execute in minecraft:the_end run fill $bx 101 -1 $((bx + 1)) 101 1 minecraft:stone" >/dev/null
+        ctl command "execute in minecraft:the_end run setblock $bx 101 0 minecraft:air" >/dev/null
+    done
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FCX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the fluid collector arena transfer"
+    [ "$(block_name "$FCX" 100 0)" = "minecraft:stone" ] || fail "the fluid collector arena floor is not stone"
+}
+
+fcsay() { # fcsay X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+fc_info() { # fc_info X Y Z
+    local x=$1 y=$2 z=$3 pattern='\[CHAT\] Fluid Collector at ' line="" best="" best_t=-999999 t cand source attempt
+    for attempt in $(seq 1 30); do
+        say "industrialforegoing info $x $y $z"
+        ctl wait 2 >/dev/null
+        sleep 0.2
+        for source in logs messages; do
+            if [ "$source" = logs ]; then
+                cand=$(ctl logs --lines 600 | grep -E "$pattern" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+            else
+                cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Fluid Collector at " | tail -1 || true)
+            fi
+            [ -n "$cand" ] || continue
+            t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+            [ -n "$t" ] || continue
+            if [ "$t" -gt "$best_t" ]; then
+                best=$cand
+                best_t=$t
+            fi
+        done
+        if [ -n "$best" ] && [ "$best_t" -gt "$FC_T" ]; then
+            line=$best
+            break
+        fi
+    done
+    FC_T=$best_t
+    FC_LINE=$line
+    [ -n "$FC_LINE" ] || fail "no fresh /industrialforegoing info reply for a fluid collector"
+    eval "$(python3 "$PORT/tools/parse_fluidcollector.py" "$FC_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the fluid collector info line did not parse: $FC_LINE"
+    echo "  $FC_LINE" >&2
+}
+
+fc_arena
+place_any "$FCX" 101 0 "$FC_ID"
+place_any "$FCX2" 101 0 "$FC_ID"
+fc_info "$FCX" 101 0
+expect "the fluid collector block" "$(block_name "$FCX" 101 0)" "$FC_ID"
+expect "the fluid collector facing" "$FC_FACING" west
+expect "the pointed cell" "$FC_PX" "$((FCX + 1))"
+expect "the tank before" "$FC_MB" 0
+
+# `RangeType.BEHIND` works the cell opposite `facing`: a water source in the basin. The machine
+# clears it, forces one bucket into its declared tank and spends exactly 1,000 FE.
+ctl command "execute in minecraft:the_end run setblock $((FCX + 1)) 101 0 minecraft:water" >/dev/null
+ctl wait 3 >/dev/null
+expect "the pointed cell before" "$(block_name "$((FCX + 1))" 101 0)" minecraft:water
+fcsay "$FCX" 101 0 energy 10000
+fcsay "$FCX" 101 0 progress 1
+ctl wait 2 >/dev/null
+# The 100-tick cooldown is far longer than the read chain; read the FE and tank first, then the cell.
+fc_info "$FCX" 101 0
+expect "the FE one collection spends (FluidCollectorConfig.powerPerOperation)" "$FC_ENERGY" 9000
+expect "the mB one collection forces (FluidType.BUCKET_VOLUME)" "$FC_MB" 1000
+expect "the tank capacity" "$FC_TANK" 16000
+[ "$FC_PROGRESS" -ge 1 ] && [ "$FC_PROGRESS" -le 100 ] \
+    || fail "the cooldown after a collection is $FC_PROGRESS, expected 1..100"
+WANT_FC_FLUID=minecraft:water
+if [ "$SELFTEST" = fluidcollector ]; then
+    echo "(selftest: asserting lava was collected, not water)"
+    WANT_FC_FLUID=minecraft:lava
+fi
+expect "the fluid id in the tank" "$FC_FLUID" "$WANT_FC_FLUID"
+expect "the cleared cell" "$(block_name "$((FCX + 1))" 101 0)" minecraft:air
+FC_FLUIDS=$(ctl command "data get block $FCX 101 0 fluids" | jq -r '.chat[0] // empty')
+echo "  fluids: $FC_FLUIDS"
+FC_SAVED=$(python3 "$PORT/tools/parse_fluidcollector.py" --tank "$FC_FLUIDS")
+FC_SAVED_FLUID=${FC_SAVED%%|*}
+FC_SAVED_MB=${FC_SAVED##*|}
+expect "the block entity's saved fluid" "$FC_SAVED_FLUID" minecraft:water
+expect "the block entity's saved mB" "$FC_SAVED_MB" 1000
+echo "  one bucket: cell cleared to air, water 1000/16000 mB in the declared tank, 1000 FE, floor(100 * 1) bar"
+
+# The empty cell: `WorkAction(1, 0)` — the cell stays air and the buffer and tank keep their values.
+fcsay "$FCX2" 101 0 energy 10000
+fcsay "$FCX2" 101 0 progress 1
+ctl wait 2 >/dev/null
+expect "the empty cell stays air" "$(block_name "$((FCX2 + 1))" 101 0)" minecraft:air
+fc_info "$FCX2" 101 0
+expect "the empty cell spends no FE" "$FC_ENERGY" 10000
+expect "the empty cell keeps the tank empty" "$FC_MB" 0
+echo "  empty cell: cell air, FE and tank untouched"
+
+echo "== DU: the fluid sieving machine turns one sand and 100 mB of meat into the declared dust at 40 FE a tick, an empty tank stays untouched =="
+FS_ID=industrialforegoing:fluid_sieving_machine
+FSX=388
+FSX2=392
+FS_T=0
+
+fs_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FSX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FSX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the fluid sieving arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FSX - 4)) 100 -4 $((FSX2 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FSX - 4)) 101 -4 $((FSX2 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FSX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the fluid sieving arena transfer"
+    [ "$(block_name "$FSX" 100 0)" = "minecraft:stone" ] || fail "the fluid sieving arena floor is not stone"
+}
+
+fsay() { # fsay X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+fs_info() { # fs_info X Y Z
+    local x=$1 y=$2 z=$3 pattern='\[CHAT\] Fluid Sieving Machine at ' line="" best="" best_t=-999999 t cand source attempt
+    for attempt in $(seq 1 30); do
+        say "industrialforegoing info $x $y $z"
+        ctl wait 2 >/dev/null
+        sleep 0.2
+        for source in logs messages; do
+            if [ "$source" = logs ]; then
+                cand=$(ctl logs --lines 600 | grep -E "$pattern" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+            else
+                cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Fluid Sieving Machine at " | tail -1 || true)
+            fi
+            [ -n "$cand" ] || continue
+            t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+            [ -n "$t" ] || continue
+            if [ "$t" -gt "$best_t" ]; then
+                best=$cand
+                best_t=$t
+            fi
+        done
+        if [ -n "$best" ] && [ "$best_t" -gt "$FS_T" ]; then
+            line=$best
+            break
+        fi
+    done
+    FS_T=$best_t
+    FS_LINE=$line
+    [ -n "$FS_LINE" ] || fail "no fresh /industrialforegoing info reply for a fluid sieving machine"
+    eval "$(python3 "$PORT/tools/parse_fluidsieving.py" "$FS_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the fluid sieving machine info line did not parse: $FS_LINE"
+    echo "  $FS_LINE" >&2
+}
+
+fs_arena
+place_any "$FSX" 101 0 "$FS_ID"
+place_any "$FSX2" 101 0 "$FS_ID"
+fs_info "$FSX" 101 0
+expect "the fluid sieving machine block" "$(block_name "$FSX" 101 0)" "$FS_ID"
+expect "the four-way facing" "$FS_FACING" west
+expect "the tank before" "$FS_MB" 0
+expect "the output before" "$FS_OUTPUT" empty
+expect "the sand before" "$FS_SAND" 0
+
+# `canIncrease()` needs at least 100 mB, a sand slot and output room; each working tick costs
+# FluidSievingMachineConfig.powerPerTick = 40 FE on a bar rising to maxProgress = 100.
+fsay "$FSX" 101 0 fluid fermented_ore_meat 8000
+ctl command "execute in minecraft:the_end run item replace block $FSX 101 0 container.1 with minecraft:sand 1" >/dev/null
+ctl wait 2 >/dev/null
+fs_info "$FSX" 101 0
+expect "the seeded fluid" "$FS_FLUID" industrialforegoing:fermented_ore_meat
+expect "the seeded tank" "$FS_MB" 8000
+expect "the sand slot" "$FS_SAND" 1
+
+# Force exactly one completion: one tick's 40 FE and progress 99 → the bar reaches 100, onFinish
+# runs once, and with the sand spent and the buffer empty no further tick can work.
+# Prime both fields with the world frozen so no tick can spend the FE or wipe the bar
+# between the two writes; then step exactly one tick, which is the one completion.
+ctl command "tick freeze" >/dev/null
+fsay "$FSX" 101 0 energy 40
+fsay "$FSX" 101 0 progress 99
+ctl command "tick step 1" >/dev/null
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+fs_info "$FSX" 101 0
+expect "the FE one working tick spends (FluidSievingMachineConfig.powerPerTick)" "$FS_ENERGY" 0
+expect "the drain one operation forces (onFinish drainForced 100)" "$FS_MB" 7900
+expect "the sand consumed by onFinish" "$FS_SAND" 0
+[ "$FS_PROGRESS" -ge 0 ] && [ "$FS_PROGRESS" -le 100 ] \
+    || fail "the restarted bar is $FS_PROGRESS, expected 0..100"
+expect "the parsed output readout" "$FS_OUTPUT" minecraft:redstone
+WANT_FS_DUST="minecraft:redstone|1"
+if [ "$SELFTEST" = fluidsieving ]; then
+    echo "(selftest: asserting dirt was sieved, not the declared redstone dust)"
+    WANT_FS_DUST="minecraft:dirt|1"
+fi
+FS_ITEMS=$(ctl command "data get block $FSX 101 0 Items" | jq -r '.chat[0] // empty')
+echo "  Items: $FS_ITEMS"
+FS_SLOT0=$(python3 "$PORT/tools/parse_fluidsieving.py" --slot0 "$FS_ITEMS")
+expect "container.0 holds the artefact's declared dust" "$FS_SLOT0" "$WANT_FS_DUST"
+echo "  one operation: sand 1 -> 0, tank 8000 -> 7900 mB, buffer 40 -> 0 FE, container.0 = minecraft:redstone x1"
+
+# Counterfactual: the same seeded sand and bar with an empty tank cannot work — nothing is spent,
+# nothing is inserted and the bar rests at 0.
+ctl command "execute in minecraft:the_end run item replace block $FSX2 101 0 container.1 with minecraft:sand 1" >/dev/null
+fsay "$FSX2" 101 0 energy 10000
+fsay "$FSX2" 101 0 progress 99
+ctl wait 2 >/dev/null
+fs_info "$FSX2" 101 0
+expect "the empty tank spends no FE" "$FS_ENERGY" 10000
+expect "the empty tank keeps the tank empty" "$FS_MB" 0
+expect "the empty tank keeps the sand" "$FS_SAND" 1
+expect "the empty tank inserts no dust" "$FS_OUTPUT" empty
+echo "  empty tank: FE, tank, sand and output untouched"
+
+echo "== DV: the washing factory turns one raw material and 100 mB of meat into 100 mB of raw ore meat at 60 FE a tick; an empty input leaves both tanks and the buffer untouched =="
+WF_ID=industrialforegoing:washing_factory
+WFX=404
+WFX2=408
+WF_T=0
+
+wf_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((WFX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$WFX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the washing factory arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((WFX - 4)) 100 -4 $((WFX2 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((WFX - 4)) 101 -4 $((WFX2 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((WFX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the washing factory arena transfer"
+    [ "$(block_name "$WFX" 100 0)" = "minecraft:stone" ] || fail "the washing factory arena floor is not stone"
+}
+
+wfay() { # wfay X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+wf_info() { # wf_info X Y Z
+    local x=$1 y=$2 z=$3 pattern='\[CHAT\] Washing Factory at ' line="" best="" best_t=-999999 t cand source attempt
+    for attempt in $(seq 1 30); do
+        say "industrialforegoing info $x $y $z"
+        ctl wait 2 >/dev/null
+        sleep 0.2
+        for source in logs messages; do
+            if [ "$source" = logs ]; then
+                cand=$(ctl logs --lines 600 | grep -E "$pattern" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+            else
+                cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Washing Factory at " | tail -1 || true)
+            fi
+            [ -n "$cand" ] || continue
+            t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+            [ -n "$t" ] || continue
+            if [ "$t" -gt "$best_t" ]; then
+                best=$cand
+                best_t=$t
+            fi
+        done
+        if [ -n "$best" ] && [ "$best_t" -gt "$WF_T" ]; then
+            line=$best
+            break
+        fi
+    done
+    WF_T=$best_t
+    WF_LINE=$line
+    [ -n "$WF_LINE" ] || fail "no fresh /industrialforegoing info reply for a washing factory"
+    eval "$(python3 "$PORT/tools/parse_washing.py" "$WF_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the washing factory info line did not parse: $WF_LINE"
+    echo "  $WF_LINE" >&2
+}
+
+wf_arena
+place_any "$WFX" 101 0 "$WF_ID"
+place_any "$WFX2" 101 0 "$WF_ID"
+wf_info "$WFX" 101 0
+expect "the washing factory block" "$(block_name "$WFX" 101 0)" "$WF_ID"
+expect "the four-way facing" "$WF_FACING" west
+expect "the input tank before" "$WF_INPUT_MB" 0
+expect "the output tank before" "$WF_OUTPUT_MB" 0
+expect "the input slot before" "$WF_INPUT_ITEM" empty
+
+# `canIncrease()` needs a raw-material slot, at least 100 mB of `meat` and room for another 100 mB
+# of output; every working tick costs WashingFactoryConfig.powerPerTick = 60 FE on a bar that rises
+# to maxProgress = 100. The declared raw-material tag this package carries is c:raw_materials/iron.
+wfay "$WFX" 101 0 fluid meat 8000
+ctl command "execute in minecraft:the_end run item replace block $WFX 101 0 container.0 with minecraft:raw_iron 1" >/dev/null
+ctl wait 2 >/dev/null
+wf_info "$WFX" 101 0
+expect "the seeded input tank" "$WF_INPUT_MB" 8000
+expect "the seeded raw material" "$WF_INPUT_ITEM" minecraft:raw_iron
+
+# Force exactly one completion: one tick's 60 FE and progress 99 -> the bar reaches 100, onFinish
+# runs once, and with the buffer empty and the item spent no further tick can work.
+# Prime both fields with the world frozen so no tick can spend the FE or wipe the bar
+# between the two writes; then step exactly one tick, which is the one completion.
+ctl command "tick freeze" >/dev/null
+wfay "$WFX" 101 0 energy 60
+wfay "$WFX" 101 0 progress 99
+ctl command "tick step 1" >/dev/null
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+wf_info "$WFX" 101 0
+expect "the FE one working tick spends (powerPerTick)" "$WF_ENERGY" 0
+expect "the drain one operation forces (onFinish drainForced 100)" "$WF_INPUT_MB" 7900
+expect "the insert one operation makes (onFinish fillForced 100)" "$WF_OUTPUT_MB" 100
+expect "the raw material consumed by onFinish" "$WF_INPUT_ITEM" empty
+[ "$WF_PROGRESS" -ge 0 ] && [ "$WF_PROGRESS" -le 100 ] \
+    || fail "the restarted bar is $WF_PROGRESS, expected 0..100"
+
+WF_FLUIDS=$(ctl command "data get block $WFX 101 0 fluids" | jq -r '.chat[0] // empty')
+echo "  fluids: $WF_FLUIDS"
+eval "$(python3 "$PORT/tools/parse_washing.py" --tanks "$WF_FLUIDS")"
+expect "the saved input tank fell by the artefact's 100 mB" "$IN" "industrialforegoing:meat|7900"
+WANT_WF_OUT="industrialforegoing:raw_ore_meat|100"
+if [ "$SELFTEST" = washing ]; then
+    echo "(selftest: asserting lava came out, not the artefact's declared raw ore meat)"
+    WANT_WF_OUT="industrialforegoing:lava|100"
+fi
+expect "the saved output tank holds the artefact's declared fluid and amount" "$OUT" "$WANT_WF_OUT"
+echo "  one operation: raw iron 1 -> 0, meat 8000 -> 7900 mB, raw_ore_meat 0 -> 100 mB, buffer 60 -> 0 FE"
+
+# Counterfactual: the same seeded tanks and bar with an empty input slot cannot work at all.
+wfay "$WFX2" 101 0 fluid meat 8000
+wfay "$WFX2" 101 0 energy 10000
+wfay "$WFX2" 101 0 progress 99
+ctl wait 2 >/dev/null
+wf_info "$WFX2" 101 0
+expect "the empty input spends no FE" "$WF_ENERGY" 10000
+expect "the empty input keeps the meat tank" "$WF_INPUT_MB" 8000
+expect "the empty input keeps the output tank empty" "$WF_OUTPUT_MB" 0
+expect "the empty input keeps the slot empty" "$WF_INPUT_ITEM" empty
+echo "  empty input: FE, both tanks and the slot untouched"
+
+echo "== DW: the fermentation station turns a sealed 4,000 mB tank of raw ore meat into 8,000 mB of fermented ore meat at 40 FE a tick; an empty input leaves the buffer and all three tanks untouched =="
+FM_ID=industrialforegoing:fermentation_station
+FMX=420
+FMX2=424
+FM_T=0
+
+fm_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FMX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FMX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the fermentation arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FMX - 4)) 100 -4 $((FMX2 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FMX - 4)) 101 -4 $((FMX2 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FMX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the fermentation arena transfer"
+    [ "$(block_name "$FMX" 100 0)" = "minecraft:stone" ] || fail "the fermentation arena floor is not stone"
+}
+
+fmay() { # fmay X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+fm_info() { # fm_info X Y Z
+    local x=$1 y=$2 z=$3 pattern='\[CHAT\] Fermentation Station at ' line="" best="" best_t=-999999 t cand source attempt
+    for attempt in $(seq 1 30); do
+        say "industrialforegoing info $x $y $z"
+        ctl wait 2 >/dev/null
+        sleep 0.2
+        for source in logs messages; do
+            if [ "$source" = logs ]; then
+                cand=$(ctl logs --lines 600 | grep -E "$pattern" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+            else
+                cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Fermentation Station at " | tail -1 || true)
+            fi
+            [ -n "$cand" ] || continue
+            t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+            [ -n "$t" ] || continue
+            if [ "$t" -gt "$best_t" ]; then
+                best=$cand
+                best_t=$t
+            fi
+        done
+        if [ -n "$best" ] && [ "$best_t" -gt "$FM_T" ]; then
+            line=$best
+            break
+        fi
+    done
+    FM_T=$best_t
+    FM_LINE=$line
+    [ -n "$FM_LINE" ] || fail "no fresh /industrialforegoing info reply for a fermentation station"
+    eval "$(python3 "$PORT/tools/parse_fermentation.py" "$FM_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the fermentation station info line did not parse: $FM_LINE"
+    echo "  $FM_LINE" >&2
+}
+
+fm_arena
+place_any "$FMX" 101 0 "$FM_ID"
+place_any "$FMX2" 101 0 "$FM_ID"
+fm_info "$FMX" 101 0
+expect "the fermentation station block" "$(block_name "$FMX" 101 0)" "$FM_ID"
+expect "the four-way facing" "$FM_FACING" west
+expect "the input tank before" "$FM_INPUT_MB" 0
+expect "the output tank before" "$FM_OUTPUT_MB" 0
+expect "the catalyst tank before" "$FM_CATALYST_MB" 0
+expect "the default production X_2" "$FM_PRODUCTION" 0
+expect "the default FULL seal" "$FM_SEAL" 0
+
+# `FermentationStationTile.canIncrease()` needs the input sealed: the FULL seal wants the whole
+# 4,000 mB tank. Every working tick costs FermentationStationConfig.powerPerTick = 40 FE on a bar
+# rising to ticksFor2XProduction = 100. onFinish drains the sealed 4,000 mB and forces 2 x that
+# into the declared fermented_ore_meat tank, with no catalyst for X_2.
+fmay "$FMX" 101 0 fluid raw_ore_meat 4000
+ctl wait 2 >/dev/null
+fm_info "$FMX" 101 0
+expect "the seeded input tank" "$FM_INPUT_MB" 4000
+
+# Force exactly one completion: one tick's 40 FE and progress 99 -> the bar reaches 100, onFinish
+# runs once, and with the buffer empty and the input drained no further tick can work.
+# Prime both fields with the world frozen so no tick can spend the FE or wipe the bar
+# between the two writes; then step exactly one tick, which is the one completion.
+ctl command "tick freeze" >/dev/null
+fmay "$FMX" 101 0 energy 40
+fmay "$FMX" 101 0 progress 99
+ctl command "tick step 1" >/dev/null
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+fm_info "$FMX" 101 0
+expect "the FE one working tick spends (powerPerTick)" "$FM_ENERGY" 0
+expect "the input drained by onFinish (FULL seal = 4000 mB)" "$FM_INPUT_MB" 0
+expect "the output inserted by onFinish (amount 2 x 4000 mB)" "$FM_OUTPUT_MB" 8000
+expect "the catalyst untouched by X_2" "$FM_CATALYST_MB" 0
+[ "$FM_PROGRESS" -ge 0 ] && [ "$FM_PROGRESS" -le 100 ] \
+    || fail "the restarted bar is $FM_PROGRESS, expected 0..100"
+
+FM_FLUIDS=$(ctl command "data get block $FMX 101 0 fluids" | jq -r '.chat[0] // empty')
+echo "  fluids: $FM_FLUIDS"
+eval "$(python3 "$PORT/tools/parse_fermentation.py" --tanks "$FM_FLUIDS")"
+expect "the saved input tank fell by the artefact's field" "$IN" "industrialforegoing:raw_ore_meat|0"
+WANT_FM_OUT="industrialforegoing:fermented_ore_meat|8000"
+if [ "$SELFTEST" = fermentation ]; then
+    echo "(selftest: asserting lava came out, not the artefact's declared fermented ore meat)"
+    WANT_FM_OUT="industrialforegoing:lava|8000"
+fi
+expect "the saved output tank holds the artefact's declared fluid and amount" "$OUT" "$WANT_FM_OUT"
+echo "  one operation: raw_ore_meat 4000 -> 0 mB, fermented_ore_meat 0 -> 8000 mB, buffer 40 -> 0 FE"
+
+# Counterfactual: an empty input cannot seal, so the bar resets and nothing is spent or inserted.
+fmay "$FMX2" 101 0 energy 10000
+fmay "$FMX2" 101 0 progress 99
+ctl wait 2 >/dev/null
+fm_info "$FMX2" 101 0
+expect "the empty input spends no FE" "$FM_ENERGY" 10000
+expect "the empty input keeps the input tank empty" "$FM_INPUT_MB" 0
+expect "the empty input keeps the output tank empty" "$FM_OUTPUT_MB" 0
+expect "the empty input keeps the catalyst tank empty" "$FM_CATALYST_MB" 0
+echo "  empty input: FE and all three tanks untouched"
+
+echo "== DX: the magma mycelial generator drains the artefacts 250 mB of lava field at burn start and raises its buffer by exactly its rate (50 FE/t plain, 100 FE/t with one redstone dust it consumes); an empty tank leaves the buffer and tank untouched =="
+MG_ID=industrialforegoing:mycelial_magma
+MGX=430
+MGX2=434
+MG_T=0
+
+mg_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((MGX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$MGX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the magma arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((MGX - 4)) 100 -4 $((MGX2 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((MGX - 4)) 101 -4 $((MGX2 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((MGX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the magma arena transfer"
+    [ "$(block_name "$MGX" 100 0)" = "minecraft:stone" ] || fail "the magma arena floor is not stone"
+}
+
+mgay() { # mgay X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+mg_info() { # mg_info X Y Z
+    local x=$1 y=$2 z=$3 pattern='\[CHAT\] Magma Generator at ' line="" best="" best_t=-999999 t cand source attempt
+    for attempt in $(seq 1 30); do
+        say "industrialforegoing info $x $y $z"
+        ctl wait 2 >/dev/null
+        sleep 0.2
+        for source in logs messages; do
+            if [ "$source" = logs ]; then
+                cand=$(ctl logs --lines 600 | grep -E "$pattern" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+            else
+                cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Magma Generator at " | tail -1 || true)
+            fi
+            [ -n "$cand" ] || continue
+            t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+            [ -n "$t" ] || continue
+            if [ "$t" -gt "$best_t" ]; then
+                best=$cand
+                best_t=$t
+            fi
+        done
+        if [ -n "$best" ] && [ "$best_t" -gt "$MG_T" ]; then
+            line=$best
+            break
+        fi
+    done
+    MG_T=$best_t
+    MG_LINE=$line
+    [ -n "$MG_LINE" ] || fail "no fresh /industrialforegoing info reply for a magma generator"
+    eval "$(python3 "$PORT/tools/parse_magma.py" "$MG_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the magma generator info line did not parse: $MG_LINE"
+    echo "  $MG_LINE" >&2
+}
+
+# One-shot readout while the world is frozen: game time does not advance, so the newest line is
+# the reply to the command just sent (read back after a real-time wait for the chat round trip).
+mg_info_frozen() { # mg_info_frozen X Y Z
+    local x=$1 y=$2 z=$3 cand="" best="" best_t=-999999 t source
+    say "industrialforegoing info $x $y $z"
+    sleep 1
+    for source in logs messages; do
+        if [ "$source" = logs ]; then
+            cand=$(ctl logs --lines 600 | grep -E '\[CHAT\] Magma Generator at ' | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+        else
+            cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Magma Generator at " | tail -1 || true)
+        fi
+        [ -n "$cand" ] || continue
+        t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+        [ -n "$t" ] || continue
+        if [ "$t" -ge "$best_t" ]; then
+            best=$cand
+            best_t=$t
+        fi
+    done
+    MG_T=$best_t
+    MG_LINE=$best
+    [ -n "$MG_LINE" ] || fail "no /industrialforegoing info reply for a magma generator while frozen"
+    eval "$(python3 "$PORT/tools/parse_magma.py" "$MG_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the magma generator info line did not parse: $MG_LINE"
+    echo "  $MG_LINE" >&2
+}
+
+mg_arena
+place_any "$MGX" 101 0 "$MG_ID"
+place_any "$MGX2" 101 0 "$MG_ID"
+mg_info "$MGX" 101 0
+expect "the magma generator block" "$(block_name "$MGX" 101 0)" "$MG_ID"
+expect "the four-way facing" "$MG_FACING" west
+expect "the buffer before" "$MG_ENERGY" 0
+expect "the lava tank before" "$MG_LAVA_MB" 0
+expect "the bar before" "$MG_PROGRESS" 0
+expect "the bar length before" "$MG_BAR" 100
+expect "the rate before (powerGeneration initial)" "$MG_RATE" 10
+expect "the redstone slot before" "$MG_INPUT" empty
+
+# MagmaGeneratorType at ce2852db: canStart needs 250 mB of lava; getTimeAndPowerGeneration drains
+# 250 mB (drainForced) and, with no redstone in the slot, burns 2*250 ticks at 50 FE/t. The fuel
+# is taken when the bar starts, so prime the bar full under tick freeze (progress 100 of max 100),
+# step exactly one tick, and read back frozen: the buffer keeps rising while unfrozen, the tank
+# does not fall again until the next burn starts 499 ticks later.
+ctl command "tick freeze" >/dev/null
+mgay "$MGX" 101 0 fluid lava 1000
+mgay "$MGX" 101 0 energy 0
+mgay "$MGX" 101 0 progress 100
+ctl command "tick step 1" >/dev/null
+WANT_MG_ENERGY=50
+if [ "$SELFTEST" = mycelial ]; then
+    echo "(selftest: asserting the buffer rose by 51 FE, not the artefacts 50 FE/t rate)"
+    WANT_MG_ENERGY=51
+fi
+mg_info_frozen "$MGX" 101 0
+expect "the buffer one generating tick raises (rate without redstone)" "$MG_ENERGY" "$WANT_MG_ENERGY"
+expect "the lava one burn start drains (the artefacts 250 mB field)" "$MG_LAVA_MB" 750
+expect "the bar after the start tick" "$MG_PROGRESS" 499
+expect "the bar length of the burn" "$MG_BAR" 500
+expect "the rate of the plain burn" "$MG_RATE" 50
+expect "the slot stays empty without redstone" "$MG_INPUT" empty
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+MG_FLUIDS=$(ctl command "data get block $MGX 101 0 fluids" | jq -r '.chat[0] // empty')
+echo "  fluids: $MG_FLUIDS"
+eval "$(python3 "$PORT/tools/parse_magma.py" --tanks "$MG_FLUIDS")"
+expect "the saved tank fell by the artefact field" "$IN" "minecraft:lava|750"
+echo "  one operation: lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500"
+
+# With one redstone dust in the slot the next start takes the dust and burns at 100 FE/t.
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $MGX 101 0 container.0 with minecraft:redstone 1" >/dev/null
+mgay "$MGX" 101 0 energy 0
+mgay "$MGX" 101 0 progress 500
+ctl command "tick step 1" >/dev/null
+mg_info_frozen "$MGX" 101 0
+expect "the buffer one redstone tick raises" "$MG_ENERGY" 100
+expect "the lava the redstone burn drains" "$MG_LAVA_MB" 500
+expect "the rate of the redstone burn" "$MG_RATE" 100
+expect "the bar after the redstone start tick" "$MG_PROGRESS" 499
+expect "the redstone dust is consumed at burn start" "$MG_INPUT" empty
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+MG_FLUIDS=$(ctl command "data get block $MGX 101 0 fluids" | jq -r '.chat[0] // empty')
+echo "  fluids: $MG_FLUIDS"
+eval "$(python3 "$PORT/tools/parse_magma.py" --tanks "$MG_FLUIDS")"
+expect "the saved tank after the redstone burn start" "$IN" "minecraft:lava|500"
+echo "  with redstone: lava 750 -> 500 mB, buffer 0 -> 100 FE, dust consumed"
+
+# Counterfactual: an empty tank cannot start, so a primed full bar fails to the fallback rate 80
+# and neither the buffer nor the tank moves. Prime progress to the bar's current length (100, or
+# 0 after an earlier failed start) so the start attempt fires either way.
+mg_info "$MGX2" 101 0
+expect "the empty box buffer before" "$MG_ENERGY" 0
+expect "the empty box tank before" "$MG_LAVA_MB" 0
+MG_BAR0=$MG_BAR
+ctl command "tick freeze" >/dev/null
+mgay "$MGX2" 101 0 energy 5000
+mgay "$MGX2" 101 0 progress "$MG_BAR0"
+ctl command "tick step 1" >/dev/null
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+mg_info "$MGX2" 101 0
+expect "the empty tank keeps the buffer" "$MG_ENERGY" 5000
+expect "the empty tank stays empty" "$MG_LAVA_MB" 0
+expect "the failed start leaves the fallback rate" "$MG_RATE" 80
+expect "the redstone slot stays empty" "$MG_INPUT" empty
+echo "  empty input: buffer and tank untouched, fallback rate 80 FE/t"
+
+echo "PASS: a placed machine is empty with no sources and faces its placer; two sources condense 200 mB for exactly 1,000 FE and one condenses nothing; without 1,000 FE two sources give half for free; three and six sources give 300 and 600 mB; a nearly full tank stops at 16,000 mB while still spending the FE; the declared tank drains 400 mB of water through the fluid handler; and left alone the machine keeps condensing on its own 10-tick bar; the Core ids of these slices register and read back, the four frames place and read back, an unregistered item and block id are refused, and a frame broken in survival drops itself; the condensator crafts from the tags (#c:plastics, #c:gears/iron, machine_frame/pity) with the grid empty afterwards while slice 2's stand-ins stay empty, the pity frame and the three gears craft, all 16 lens recolours craft from the lens tag and c:dyes with the player's counts before and after, the mob duplicator crafts from #c:plastics and machine_frame/advanced, and the Mob Imprisonment Tool crafts from plastic and a ghast tear; a machine broken with 7,000 FE and 5,000 mB comes back with exactly those numbers on the item it dropped; a seated speed augment of 4 makes the bar fall four a tick where an empty slot falls one, a second speed augment is refused and stays in the hand, an efficiency augment of 0.8 shortens the bar to 80 with an 8-tick cooldown at the same 1,000 FE, and both augments travel on the machine's item; the dissolution chamber places and faces its placer, reads its own recipe type from this package's data (25 files), holds its own fluids in a declared tank the capability reports back, runs the white lens recipe in exactly 100 ticks for 9,000 FE and 250 mB of latex, does nothing with an empty tank and starts when 250 mB arrive, empties its output into a hopper and a barrel, runs the simple machine frame's 300 ticks at exactly 90 FE a tick, makes the advanced frame from #c:plastics, the crafted #c:gears/diamond gear and the simple frame, and a broken chamber carries its buffer and latex back on its item; and the latex chain: a fluid extractor works on the oak log behind it, giving 2 mB for free and 6 mB for 500 FE, nothing at all when the block behind it is stone, and — on its eighth hit — consuming the log into a stripped one and bursting 400 mB that drain back out of its declared tank, where a roll over its break chance moves nothing; a latex processing unit takes 1,000 mB of latex through the command path and 1,000 mB of water through the declared capability (which refuses the mod fluid, so no fluid move can fill it), turns 750 mB of latex and 500 mB of water into one dry rubber for 2,000 FE, a hopper feeds that rubber into a furnace which smelts it into one plastic, and a broken unit carries its latex, water and buffer back on its item; and the laser drill: placed above its ore base it faces up and finds it, reads the base's own ten-recipe table, resolves no ore in the End's biome and the emerald recipe at weight 1 in a mountain one, a lime lens raises that weight to 9, one completed base bar yields the recipe's emerald ore for exactly 1,000 FE while the same charge in the End's own biome yields nothing, and — with the add-on's own laser_drill_ore file and biome tag installed as its package ships them — the base's table reads 11/11 and that recipe runs, yielding one echo shard; a broken base carries its output slots back on its item; and the fluid laser base, under its own drill, answers no recipe without the wither its ether file names and leaves the tank empty while the drill still pays 1,000 FE, then with a wither in its box one completed bar yields 10 mB of industrialforegoing:ether_gas into the tank the declared capability reports, a second bar adds ten more, the tank drains through that capability, and the dissolution chamber runs its one carried recipe naming ether gas (supreme_machine_frame, 135 mB) to the product; and the mob slaughter factory: placed facing its placer it is empty, a bar with no mob in the working area kills nothing and spends no FE, a cow in the box is killed for 10 mB of meat and 200 mB of pink slime for exactly 400 FE (both tanks reported back by the declared capability), the same box with no FE leaves a villager alive and adds nothing, 5,000 FE then kills the villager for 400 mB of meat and 20 mB of pink slime, both tanks drain through the capability, the factory's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/pity, the pink slime block crafts from nine pink slime and gives them back shapeless and drops itself, a broken factory carries both tanks and its buffer back on its item, and the dissolution chamber runs the jar's only outputFluid recipe — 300 mB of pink slime and a glass pane for one pink slime ball and 150 mB of minecraft:water in its output tank; and the fluid laser base's dimension-and-depth pair: the lava recipe's band at depth 11 answers no recipe in the End (the dimension filter), in the Nether at depth 0 it answers none and leaves an empty tank, and at depth 11 in the Nether one completed bar of the drill fills the tank with 100 mB of minecraft:lava, reported by the declared capability, for 1,000 FE; and the mob crusher: placed facing its placer it is empty, a bar with no mob spends nothing, a cow in its box is killed for its own experience at 20 mB a point (1-3 points, so 20, 40 or 60 mB) for exactly 50 FE, its loot lands in the machine's 18-slot output instead of the floor and a hopper under it pulls that loot into a barrel, the same box with no FE leaves the cow alive and adds nothing, the crusher's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/advanced, and a broken crusher carries its essence, its buffer and its last kill's experience back on its item; and the mob duplicator: its tool captures a cow and the machine reads its type and 120 mB cost, one operation with 120 mB in the tank spawns exactly one cow for 5,000 FE, the same box with 0 essence spawns nothing and spends no FE, 33 cows in the working area refuse the attempt while holding both the charge and the essence, the tool releases its cow on a block face and empties itself, and a broken duplicator's item carries its buffer and tank while its tool drops beside it; and the Mob Imprisonment Tool crafts from #c:plastics and a ghast tear; and the animal rancher: placed facing its placer it is empty with its working area the single block behind it, a cow there fills its 8,000 mB tank with 1,000 mB of industrialforegoing:milk and the declared capability reports it, for exactly 400 FE; a red sheep there gives one wool of its colour into the 15-slot output (the pinned nextInt(3) of 0) and is left with Sheared: 1b, so the same box again produces nothing and spends nothing; an empty box spends nothing and rests the bar full; 399 FE refuses a cow it could otherwise milk; a squid's black dye needs a free output slot, four passing draws and 400 FE (a full container and four failing draws each refuse it); the tank drains 1,000 mB of milk through the declared capability; and a broken rancher's item carries its buffer and tank while its output drops beside it; and the Animal Rancher crafts from #c:plastics, a bucket, shears, #c:gears/gold and machine_frame/pity; and the review's four: a broken latex processing unit's item carries its own machine data and no Items while the five dry rubber in its slots drop themselves, a named stack keeps its name and its count when a cow's plain beef arrives (and a named, damaged sword beside it keeps its 17), a full output container puts the cow's reward on the floor instead of losing it, and a fluid laser base at depth 300 runs no recipe and leaves the wither in its box at full health; and the sewage chain: a sewer places facing its placer with an empty tank, an empty pen adds no sewage and spends no FE, one NoAI cow in the block above adds exactly 50 mB of industrialforegoing:sewage (reported by the block entity and the declared capability) for 20 FE, and the composter turns 1,000 mB of sewage into one industrialforegoing:fertilizer in its 12-slot output over 100 ticks for 4,000 FE; and the plant fertilizer: placed facing its placer it points at the single block behind it, an equally powered box with no fertilizer leaves a cocoa crop at age 0 and keeps all 10,000 FE, and one fertilizer grows the crop exactly 0 -> 1 on a 50-tick bar for exactly 1,000 FE, consumes the one input and rests at the floor(50 * 0.25) = 12-tick cooldown; the plant gatherer harvests the mature wheat behind it into its 15-slot output for exactly 400 FE and leaves an immature crop untouched; and the plant sower: its own shaped recipe crafts from #c:plastics, a flower pot, pistons, a pity frame, redstone and #c:gears/iron, it places facing its placer and points two blocks above itself with the soil one above, one wheat seed there plants minecraft:wheat[age=0] for exactly 1,000 FE and consumes the seed, an empty input with power leaves the cell and the farmland as they were but still spends the artefact's 20 FE powered miss, and an uncharged buffer plants nothing and spends nothing; and the fluid placer writes one bucket of water into its pointed cell for exactly 1,000 FE, draining 1,000 mB from its declared tank and resting 100 ticks, while an empty tank leaves the cell, the tank and the FE untouched; and the block placer places one minecraft:stone from its 18-slot input into the cell opposite its facing for exactly 1,000 FE and a 100-tick rest, consuming the one stone, while an empty input leaves the cell and the FE untouched; and the block breaker breaks one minecraft:stone in the cell opposite its facing into container.0 of its 18-slot output for exactly 1,000 FE and a 100-tick rest, leaving air behind, while an empty cell leaves the cell, the output and the FE untouched; and the fluid collector clears one water source in the cell opposite its facing, forces 1,000 mB of minecraft:water into its declared 16,000 mB drain-only tank for exactly 1,000 FE and a 100-tick rest (the saved fluids list reads the same id and amount), while a cell with no source leaves the cell, the tank and the FE untouched; the fluid sieving machine places with its four-way subfacing, seeds 8,000 mB of fermented ore meat, and one 40-FE tick consumes one sand, drains 100 mB and inserts the artefact's declared minecraft:redstone x1 into container.0, while an empty tank leaves the buffer, tank, sand and output untouched; the washing factory places with its four-way subfacing, seeds 8,000 mB of meat and one raw iron, and one 60-FE tick drains 100 mB of meat and inserts 100 mB of the artefact's declared raw ore meat, while an empty slot leaves the buffer and both tanks untouched; the fermentation station places with its four-way subfacing, seeds 4,000 mB of raw ore meat, and one 40-FE tick drains the whole sealed tank and inserts 8,000 mB of the artefact's declared fermented ore meat, while an empty input leaves the buffer and all three tanks untouched; the magma mycelial generator places with its four-way subfacing, seeds 1,000 mB of lava, and one primed tick drains the artefacts 250 mB field and raises the buffer by exactly 50 FE at the plain rate (100 FE with one redstone dust from its slot, which it consumes), while an empty tank leaves the buffer and tank untouched and only sets the fallback rate"

@@ -238,6 +238,77 @@ CASES = [
             ("minecraft:redstone", 1, ["107"]),
         ],
     ),
+    (
+        "the fluid placer (PBP/BMB/SRS, #c:plastics, water buckets, a pity frame, redstone and #c:gears/iron)",
+        "industrialforegoing:fluid_placer",
+        1,
+        [
+            ("industrialforegoing:plastic", 2, ["100", "102"]),
+            ("minecraft:water_bucket", 3, ["101", "103", "105"]),
+            ("industrialforegoing:machine_frame_pity", 1, ["104"]),
+            ("industrialforegoing:iron_gear", 2, ["106", "108"]),
+            ("minecraft:redstone", 1, ["107"]),
+        ],
+    ),
+    (
+        "the block placer (PDP/DMD/PRP, #c:plastics, droppers, a pity frame and redstone)",
+        "industrialforegoing:block_placer",
+        1,
+        [
+            ("industrialforegoing:plastic", 4, ["100", "102", "106", "108"]),
+            ("minecraft:dropper", 3, ["101", "103", "105"]),
+            ("industrialforegoing:machine_frame_pity", 1, ["104"]),
+            ("minecraft:redstone", 1, ["107"]),
+        ],
+    ),
+    (
+        "the block breaker (PGP/IMD/SRS, #c:plastics, a gold gear, an iron pickaxe, a pity frame, an iron shovel, #c:gears/iron and redstone)",
+        "industrialforegoing:block_breaker",
+        1,
+        [
+            ("industrialforegoing:plastic", 2, ["100", "102"]),
+            ("industrialforegoing:gold_gear", 1, ["101"]),
+            ("minecraft:iron_pickaxe", 1, ["103"]),
+            ("industrialforegoing:machine_frame_pity", 1, ["104"]),
+            ("minecraft:iron_shovel", 1, ["105"]),
+            ("industrialforegoing:iron_gear", 2, ["106", "108"]),
+            ("minecraft:redstone", 1, ["107"]),
+        ],
+    ),
+    (
+        "the fluid sieving machine (pcp/ggg/aba, #c:plastics, pink slime, iron bars, advanced frame and #c:gears/gold)",
+        "industrialforegoing:fluid_sieving_machine",
+        1,
+        [
+            ("industrialforegoing:plastic", 2, ["100", "102"]),
+            ("industrialforegoing:pink_slime", 1, ["101"]),
+            ("minecraft:iron_bars", 3, ["103", "104", "105"]),
+            ("industrialforegoing:gold_gear", 2, ["106", "108"]),
+            ("industrialforegoing:machine_frame_advanced", 1, ["107"]),
+        ],
+    ),
+    (
+        "the fermentation station (pwp/wgw/pbp, #c:plastics, logs, a gold gear and a simple frame)",
+        "industrialforegoing:fermentation_station",
+        1,
+        [
+            ("industrialforegoing:plastic", 4, ["100", "102", "106", "108"]),
+            ("minecraft:oak_log", 3, ["101", "103", "105"]),
+            ("industrialforegoing:gold_gear", 1, ["104"]),
+            ("industrialforegoing:machine_frame_simple", 1, ["107"]),
+        ],
+    ),
+    (
+        "the magma mycelial generator (BBB/BCB/RMR, #c:storage_blocks/redstone, a lava bucket, an advanced frame and redstone)",
+        "industrialforegoing:mycelial_magma",
+        1,
+        [
+            ("minecraft:redstone_block", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:lava_bucket", 1, ["104"]),
+            ("industrialforegoing:machine_frame_advanced", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 
@@ -362,11 +433,15 @@ def main():
         for item, _, _ in ingredients:
             if counts.get(item, 0) != 0:
                 failures.append(f"{label}: {item} was not consumed ({counts.get(item)} left)")
-        # Every grid cell is empty again, except a crafting remainder: a water
-        # bucket leaves the empty bucket behind (`Item.Properties.craftRemainder`).
+        # Every grid cell is empty again, except a crafting remainder: a filled
+        # bucket (water or lava) leaves the empty bucket behind
+        # (`Item.Properties.craftRemainder`).
         remainder = (
             "minecraft:bucket"
-            if any(item == "minecraft:water_bucket" for item, _, _ in ingredients)
+            if any(
+                item in ("minecraft:water_bucket", "minecraft:lava_bucket")
+                for item, _, _ in ingredients
+            )
             else None
         )
         left = [s for s in slots() if s["slot"] in range(100, 109) and s.get("item")]
@@ -374,7 +449,7 @@ def main():
         if unexpected:
             failures.append(f"{label}: the grid still holds {unexpected}")
         if remainder and not any(s["item"] == remainder for s in left):
-            failures.append(f"{label}: the water bucket left no {remainder} behind")
+            failures.append(f"{label}: the filled bucket left no {remainder} behind")
 
     try:
         run("close")

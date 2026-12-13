@@ -1,0 +1,20 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "minecraft:bucket",
+    "M": "#industrialforegoing:machine_frame/pity",
+    "P": "#c:plastics",
+    "R": "minecraft:redstone",
+    "S": "#c:gears/iron"
+  },
+  "pattern": [
+    "PBP",
+    "BMB",
+    "SRS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:fluid_collector"
+  },
+  "type": "minecraft:crafting_shaped"
+}

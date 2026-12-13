@@ -73,6 +73,8 @@ CRUSHER = ["mob_crusher"]
 DUPLICATOR = ["mob_duplicator"]
 # Slice 13: the animal rancher (four-way block, its tank, its 15-slot output).
 ANIMAL = ["animal_rancher"]
+# Slice 26: the magma tier of the sixteen mycelial generators (one tier first).
+MAGMA = ["mycelial_magma"]
 TOOL = "mob_imprisonment_tool"
 PINK_ITEMS = ["pink_slime", "pink_slime_ingot"]
 PINK_BLOCK = "pink_slime_block"
@@ -640,6 +642,53 @@ def check(files: Files) -> list[str]:
         if "neoforge:conditions" in files.json(name):
             failures.append(f"{name} still carries a NeoForge condition 26.3 does not know")
 
+    # Slice 26: the magma mycelial generator — declared, named, modelled (its model parents the
+    # shared mycelial_generator model), with a blockstate, a 26.3 loot table, a pickaxe entry and
+    # its BBB/BCB/RMR shaped recipe, every ingredient shipped here or in vanilla.
+    for machine in MAGMA:
+        item_id = f"{MOD}:{machine}"
+        if item_id not in blocks:
+            failures.append(f"the {machine} is not declared as a block")
+        for name in (
+            f"assets/{MOD}/blockstates/{machine}.json",
+            f"assets/{MOD}/models/block/{machine}.json",
+            "assets/industrialforegoing/models/block/mycelial_generator.json",
+            "assets/industrialforegoing/textures/block/generators/generator_front_magmatic.png",
+            "assets/industrialforegoing/textures/block/generators/generator_side_magmatic.png",
+            "assets/industrialforegoing/textures/block/generators/generator_side.png",
+            f"assets/{MOD}/items/{machine}.json",
+            f"data/{MOD}/horizon/block/{machine}.json",
+        ):
+            if not files.has(name):
+                failures.append(f"the {machine} has no {name}")
+        loot = f"data/{MOD}/loot_table/blocks/{machine}.json"
+        if not files.has(loot):
+            failures.append(f"the {machine} has no loot table")
+        elif "\"type\": \"minecraft:survives_explosion\"" not in json.dumps(files.json(loot)):
+            failures.append(f"{loot} is not in 26.3's condition shape, so it drops nothing")
+        if item_id not in pickaxe_values(files):
+            failures.append(f"the {machine} has requires_tool but no mineable/pickaxe entry")
+        declaration = files.json(f"data/{MOD}/horizon/block/{machine}.json")
+        if declaration.get("template") != "minecraft:iron_block":
+            failures.append(f"the {machine} is not on the jar's iron-block template")
+        if "subfacing" not in declaration.get("state_properties", {}):
+            failures.append(f"the {machine} declares no subfacing property")
+        shaped = files.json(f"data/{MOD}/recipe/{machine}.json")
+        keys = set(shaped.get("key", {}).values())
+        for tag in ("#c:storage_blocks/redstone", f"#{MOD}:machine_frame/advanced",
+                    "minecraft:lava_bucket", "minecraft:redstone"):
+            if tag not in keys:
+                failures.append(f"the {machine} recipe does not name {tag}")
+        if shaped.get("pattern") != ["BBB", "BCB", "RMR"]:
+            failures.append(f"the {machine} recipe is not the jar's BBB/BCB/RMR")
+        if shaped.get("result", {}).get("id") != item_id:
+            failures.append(f"the {machine} recipe does not result in the machine")
+        if "neoforge:conditions" in shaped:
+            failures.append(f"the {machine} recipe still carries a NeoForge condition")
+        lang = files.json(f"assets/{MOD}/lang/en_us.json")
+        if lang.get(f"block.{MOD}.{machine}") != "Magma Mycelial Generator":
+            failures.append(f"the {machine} does not carry the jar's name")
+
     # Every tag value resolves, including the ones this port writes for the
     # convention tags 26.3's base data does not ship.
     for name, values in tag_values.items():
@@ -760,6 +809,16 @@ def selftest() -> int:
             {
                 f"data/{MOD}/horizon/block/{ANIMAL[0]}.json":
                     lambda value: value | {"state_properties": {}}
+            },
+        ),
+        ("the magma generator's declaration",
+         f"data/{MOD}/horizon/block/{MAGMA[0]}.json", {}),
+        (
+            "the magma generator's pattern",
+            None,
+            {
+                f"data/{MOD}/recipe/{MAGMA[0]}.json":
+                    lambda value: value | {"pattern": ["BBB", "BBB", "RMR"]}
             },
         ),
         ("the pink slime ingot tag", "data/c/tags/item/ingots/pink_slime.json", {}),

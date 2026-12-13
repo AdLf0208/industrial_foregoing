@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "#c:storage_blocks/redstone",
+    "C": "minecraft:lava_bucket",
+    "M": "#industrialforegoing:machine_frame/advanced",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "BBB",
+    "BCB",
+    "RMR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:mycelial_magma"
+  },
+  "type": "minecraft:crafting_shaped"
+}

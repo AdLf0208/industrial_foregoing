@@ -37,16 +37,30 @@
 //! component into the new block entity, and [`MachineItem::on_block_placed_by`] clamps the numbers
 //! back to the three capacities. An empty machine's item stays plain.
 pub mod animalrancher;
+pub mod blockbreaker;
+pub mod blockbreakernet;
+pub mod blockplacer;
+pub mod blockplacernet;
 pub mod chamber;
 pub mod crusher;
 pub mod dissolution;
 pub mod duplicator;
+pub mod fermentation;
+pub mod fermentationnet;
 pub mod fluidbase;
 pub mod fluidchain;
+pub mod fluidcollector;
+pub mod fluidcollectornet;
 pub mod fluidlaser;
+pub mod fluidplacer;
+pub mod fluidplacernet;
+pub mod fluidsieving;
+pub mod fluidsievingnet;
 pub mod laser;
 pub mod laserdrill;
 pub mod latex;
+pub mod magma;
+pub mod magmanet;
 pub mod mobcrusher;
 pub mod mobduplicator;
 pub mod mobslaughter;
@@ -61,6 +75,8 @@ pub mod runtime;
 pub mod sewage;
 pub mod sewernet;
 pub mod slaughter;
+pub mod washing;
+pub mod washingnet;
 
 use std::array;
 use std::sync::{Mutex, OnceLock};
@@ -214,6 +230,27 @@ impl Hooks for Mod {
         plantgathernet::declare(r);
         // The plant sower (slice 18): its buffer, 9-slot input container and tick.
         plantsowernet::declare(r);
+        // The fluid placer (slice 19): its buffer, fill-only 16,000 mB tank and tick.
+        fluidplacernet::declare(r);
+        // The block placer (slice 20): its buffer, 18-slot input container and tick.
+        blockplacernet::declare(r);
+        // The block breaker (slice 21): its buffer, 18-slot output container and tick.
+        blockbreakernet::declare(r);
+        // The fluid collector (slice 22): its buffer, drain-only 16,000 mB tank and tick.
+        fluidcollectornet::declare(r);
+        // The fluid sieving machine (slice 23): its buffer, fill-only 8,000 mB tank, five-slot
+        // container and tick. Its fluid key is declared in that module.
+        fluidsievingnet::declare(r);
+        // The washing factory (slice 24): its buffer, two tanks, one-slot container and tick.
+        // Its output fluid key is declared in that module (`meat` is already declared above).
+        washingnet::declare(r);
+        // The fermentation station (slice 25): its buffer, three tanks, four-way Part and tick.
+        // Its input and output fluid keys (slice 24/23) and its catalyst keys (slice 5) are declared
+        // already, so no new fluid key is needed — the gate was checked before any code was written.
+        fermentationnet::declare(r);
+        // The magma mycelial generator (slice 26, one tier of sixteen): its extract-only buffer,
+        // fill-only lava tank, one-slot container and tick. Vanilla lava is already a declared key.
+        magmanet::declare(r);
         // Its own recipe type **and** the read-only serializer for it: the game refuses a file
         // whose type has no serializer ("unregistered recipe serializer
         // industrialforegoing:dissolution_chamber", measured in game), and API 36's machine route
@@ -375,6 +412,54 @@ impl Hooks for Mod {
                 plantsowernet::has_contents(&saved),
                 plantsowernet::item(),
                 plantsowernet::carried_patch(&saved),
+            )
+        } else if block == fluidplacernet::BLOCK {
+            (
+                fluidplacernet::has_contents(&saved),
+                fluidplacernet::item(),
+                fluidplacernet::carried_patch(&saved),
+            )
+        } else if block == blockplacernet::BLOCK {
+            (
+                blockplacernet::has_contents(&saved),
+                blockplacernet::item(),
+                blockplacernet::carried_patch(&saved),
+            )
+        } else if block == blockbreakernet::BLOCK {
+            (
+                blockbreakernet::has_contents(&saved),
+                blockbreakernet::item(),
+                blockbreakernet::carried_patch(&saved),
+            )
+        } else if block == fluidcollectornet::BLOCK {
+            (
+                fluidcollectornet::has_contents(&saved),
+                fluidcollectornet::item(),
+                fluidcollectornet::carried_patch(&saved),
+            )
+        } else if block == fluidsievingnet::BLOCK {
+            (
+                fluidsievingnet::has_contents(&saved),
+                fluidsievingnet::item(),
+                fluidsievingnet::carried_patch(&saved),
+            )
+        } else if block == washingnet::BLOCK {
+            (
+                washingnet::has_contents(&saved),
+                washingnet::item(),
+                washingnet::carried_patch(&saved),
+            )
+        } else if block == fermentationnet::BLOCK {
+            (
+                fermentationnet::has_contents(&saved),
+                fermentationnet::item(),
+                fermentationnet::carried_patch(&saved),
+            )
+        } else if block == magmanet::BLOCK {
+            (
+                magmanet::has_contents(&saved),
+                magmanet::item(),
+                magmanet::carried_patch(&saved),
             )
         } else {
             return Flow::Continue;
@@ -560,6 +645,46 @@ impl Hooks for Mod {
         // The plant sower (slice 18): its own readout and FE/bar setters.
         if current_block(host, pos).as_deref() == Some(plantsowernet::BLOCK) {
             plantsower_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The fluid placer (slice 19): its own readout, FE/bar setters and tank seed.
+        if current_block(host, pos).as_deref() == Some(fluidplacernet::BLOCK) {
+            fluidplacer_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The block placer (slice 20): its own readout and FE/bar setters.
+        if current_block(host, pos).as_deref() == Some(blockplacernet::BLOCK) {
+            blockplacer_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The block breaker (slice 21): its own readout and FE/bar setters.
+        if current_block(host, pos).as_deref() == Some(blockbreakernet::BLOCK) {
+            blockbreaker_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The fluid collector (slice 22): its own readout and FE/bar setters.
+        if current_block(host, pos).as_deref() == Some(fluidcollectornet::BLOCK) {
+            fluidcollector_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The fluid sieving machine (slice 23): its readout, FE/bar setters and tank seed.
+        if current_block(host, pos).as_deref() == Some(fluidsievingnet::BLOCK) {
+            fluidsieving_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The washing factory (slice 24): its readout, FE/bar setters and `meat` tank seed.
+        if current_block(host, pos).as_deref() == Some(washingnet::BLOCK) {
+            washing_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The fermentation station (slice 25): its readout, FE/bar setters and tank seed.
+        if current_block(host, pos).as_deref() == Some(fermentationnet::BLOCK) {
+            fermentation_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The magma mycelial generator (slice 26): its readout, FE/bar setters and lava seed.
+        if current_block(host, pos).as_deref() == Some(magmanet::BLOCK) {
+            magma_command(host, invocation, pos, sub);
             return Flow::Cancel;
         }
         if sub == "fluid" {
@@ -1451,6 +1576,384 @@ fn plantsower_command(
     }
 }
 
+/// The fluid placer's own harness commands: its readout, the FE and bar setters that force exactly
+/// one attempt, and the `fluid` seed that fills its declared tank.
+fn fluidplacer_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = fluidplacernet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::fluidplacer::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => (
+                    "ticks",
+                    crate::fluidplacer::MAX_PROGRESS,
+                    "ticks of bar",
+                    KEY_PROGRESS,
+                ),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = fluidplacernet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Fluid Placer at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a fluid placer.")
+                },
+            );
+        }
+        "fluid" => {
+            let Some(fluid) = string(invocation, "fluid") else {
+                say(host, &usage(sub));
+                return;
+            };
+            let Some(amount) = integer(invocation, "amount") else {
+                say(host, &usage(sub));
+                return;
+            };
+            fluidplacernet::set_fluid(host, pos, &qualify_fluid(fluid), amount);
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// The block placer's own harness commands: its readout and the FE and bar setters that force
+/// exactly one attempt. It needs no tank seed — this machine carries blocks, not fluid.
+fn blockplacer_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = blockplacernet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::blockplacer::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => (
+                    "ticks",
+                    crate::blockplacer::MAX_PROGRESS,
+                    "ticks of bar",
+                    KEY_PROGRESS,
+                ),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = blockplacernet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Block Placer at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a block placer.")
+                },
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// The block breaker's own harness commands: its readout and the FE and bar setters that force
+/// exactly one attempt. It needs no fluid seed — this machine carries blocks, not fluid.
+fn blockbreaker_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = blockbreakernet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::blockbreaker::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => (
+                    "ticks",
+                    crate::blockbreaker::MAX_PROGRESS,
+                    "ticks of bar",
+                    KEY_PROGRESS,
+                ),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = blockbreakernet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Block Breaker at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a block breaker.")
+                },
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// The fluid collector's own harness commands: its readout and the FE and bar setters that force
+/// exactly one attempt. It needs no tank seed — this machine fills its own tank from the source.
+fn fluidcollector_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = fluidcollectornet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => (
+                    "amount",
+                    crate::fluidcollector::CAPACITY_FE,
+                    "FE",
+                    KEY_ENERGY,
+                ),
+                _ => (
+                    "ticks",
+                    crate::fluidcollector::MAX_PROGRESS,
+                    "ticks of bar",
+                    KEY_PROGRESS,
+                ),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = fluidcollectornet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Fluid Collector at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a fluid collector.")
+                },
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// The fluid sieving machine's own harness commands: its readout, the FE and bar setters that
+/// force exactly one completion, and the tank seed (a mod fluid has no capability insert here).
+fn fluidsieving_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = fluidsievingnet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::fluidsieving::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => (
+                    "ticks",
+                    crate::fluidsieving::MAX_PROGRESS,
+                    "ticks of bar",
+                    KEY_PROGRESS,
+                ),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = fluidsievingnet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Fluid Sieving Machine at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a fluid sieving machine.")
+                },
+            );
+        }
+        "fluid" => {
+            let (Some(fluid), Some(amount)) =
+                (string(invocation, "fluid"), integer(invocation, "amount"))
+            else {
+                say(host, &usage(sub));
+                return;
+            };
+            fluidsievingnet::set_fluid(host, pos, &qualify_fluid(fluid), amount);
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// The washing factory's own harness commands: its readout, the FE and bar setters that force
+/// exactly one completion, and the `meat` tank seed.
+fn washing_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = washingnet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::washing::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => (
+                    "ticks",
+                    crate::washing::MAX_PROGRESS,
+                    "ticks of bar",
+                    KEY_PROGRESS,
+                ),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = washingnet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Washing Factory at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a washing factory.")
+                },
+            );
+        }
+        "fluid" => {
+            let (Some(fluid), Some(amount)) =
+                (string(invocation, "fluid"), integer(invocation, "amount"))
+            else {
+                say(host, &usage(sub));
+                return;
+            };
+            washingnet::set_fluid(host, pos, &qualify_fluid(fluid), amount);
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// The fermentation station's harness commands (`fermentationnet`'s readout, FE/bar setters and
+/// input/catalyst tank seed). Upstream has no commands; these are the numbers its GUI would show.
+fn fermentation_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = fermentationnet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::fermentation::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => ("ticks", i32::MAX, "ticks of bar", KEY_PROGRESS),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = fermentationnet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Fermentation Station at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a fermentation station.")
+                },
+            );
+        }
+        "fluid" => {
+            let (Some(fluid), Some(amount)) =
+                (string(invocation, "fluid"), integer(invocation, "amount"))
+            else {
+                say(host, &usage(sub));
+                return;
+            };
+            fermentationnet::set_fluid(host, pos, &qualify_fluid(fluid), amount);
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// The magma mycelial generator's harness commands (`magmanet`'s readout, FE/bar setters and
+/// lava seed). Upstream has no commands; these are the numbers its GUI would show.
+fn magma_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = magmanet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::magma::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => ("ticks", i32::MAX, "ticks of bar", KEY_PROGRESS),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = magmanet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Magma Generator at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a magma generator.")
+                },
+            );
+        }
+        "fluid" => {
+            let (Some(fluid), Some(amount)) =
+                (string(invocation, "fluid"), integer(invocation, "amount"))
+            else {
+                say(host, &usage(sub));
+                return;
+            };
+            magmanet::set_fluid(host, pos, &qualify_fluid(fluid), amount);
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
 /// The plant gatherer's own harness commands: its readout and the FE and bar setters that let
 /// the in-game leg force exactly one attempt.
 fn plantgather_command(
@@ -1788,6 +2291,11 @@ fn is_our_entity_kind(host: &dyn Host, entity: BlockEntityRef) -> bool {
         || plantnet::kind_of(entity, host)
         || plantgathernet::kind_of(entity, host)
         || plantsowernet::kind_of(entity, host)
+        || fluidplacernet::kind_of(entity, host)
+        || blockplacernet::kind_of(entity, host)
+        || blockbreakernet::kind_of(entity, host)
+        || fluidcollectornet::kind_of(entity, host)
+        || fluidsievingnet::kind_of(entity, host)
 }
 
 /// The tank's amount, in the declaration's shape: one entry per tank under `fluids`.
@@ -2353,6 +2861,14 @@ mod content {
                 "plant_fertilizer",
                 "plant_gatherer",
                 "plant_sower",
+                "fluid_placer",
+                "block_placer",
+                "block_breaker",
+                "fluid_collector",
+                "fluid_sieving_machine",
+                "washing_factory",
+                "fermentation_station",
+                "mycelial_magma",
             ]
             .map(|id| format!("industrialforegoing:{id}")),
         );
@@ -3435,6 +3951,529 @@ mod content {
             read("assets/industrialforegoing/lang/en_us.json")
                 .contains("\"block.industrialforegoing.plant_sower\": \"Plant Sower\""),
             "the jar's Plant Sower name is missing"
+        );
+    }
+
+    /// The fluid placer (slice 19): its carried jar shape, its IRON_BLOCK/SIX_WAY declaration,
+    /// the two `fluid_placer` textures its model names and the recipe whose three tags ship here.
+    #[test]
+    fn the_fluid_placer_is_carried() {
+        let id = "fluid_placer";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"facing\""),
+            "{id} is not the jar's IRON_BLOCK template with six facing values"
+        );
+        for facing in ["north", "south", "east", "west", "up", "down"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("facing={facing}")),
+                "{id}'s blockstate has no facing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        for texture in ["fluid_placer_front", "fluid_placer_side"] {
+            assert!(
+                model.contains(texture)
+                    && has(&format!(
+                        "assets/industrialforegoing/textures/block/{texture}.png"
+                    )),
+                "{id}'s model does not name a carried {texture} texture"
+            );
+        }
+        assert!(
+            read(&format!(
+                "data/industrialforegoing/loot_table/blocks/{id}.json"
+            ))
+            .contains(&format!("industrialforegoing:{id}")),
+            "{id}'s loot table does not drop it"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        for ingredient in [
+            "#c:plastics",
+            "#c:gears/iron",
+            "#industrialforegoing:machine_frame/pity",
+            "minecraft:water_bucket",
+            "minecraft:redstone",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json")
+                .contains("\"block.industrialforegoing.fluid_placer\": \"Fluid Placer\""),
+            "the jar's Fluid Placer name is missing"
+        );
+    }
+
+    /// The block placer (slice 20): its carried jar shape, its IRON_BLOCK/SIX_WAY declaration,
+    /// the two textures its model names (and the back's carried animation meta) and the recipe
+    /// whose PDP/DMD/PRP grid uses a dropper instead of the sibling's water buckets.
+    #[test]
+    fn the_block_placer_is_carried() {
+        let id = "block_placer";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"facing\""),
+            "{id} is not the jar's IRON_BLOCK template with six facing values"
+        );
+        for facing in ["north", "south", "east", "west", "up", "down"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("facing={facing}")),
+                "{id}'s blockstate has no facing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        for texture in ["block_placer_back", "block_placer_side"] {
+            assert!(
+                model.contains(texture)
+                    && has(&format!(
+                        "assets/industrialforegoing/textures/block/{texture}.png"
+                    )),
+                "{id}'s model does not name a carried {texture} texture"
+            );
+        }
+        assert!(
+            has("assets/industrialforegoing/textures/block/block_placer_back.png.mcmeta"),
+            "the jar's back-texture animation meta was not carried"
+        );
+        assert!(
+            read(&format!(
+                "data/industrialforegoing/loot_table/blocks/{id}.json"
+            ))
+            .contains(&format!("industrialforegoing:{id}")),
+            "{id}'s loot table does not drop it"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        for ingredient in [
+            "#c:plastics",
+            "minecraft:dropper",
+            "#industrialforegoing:machine_frame/pity",
+            "minecraft:redstone",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json")
+                .contains("\"block.industrialforegoing.block_placer\": \"Block Placer\""),
+            "the jar's Block Placer name is missing"
+        );
+    }
+
+    /// The block breaker (slice 21): its carried jar shape, its IRON_BLOCK/SIX_WAY declaration,
+    /// the two `block_destroyer_*` textures its model names (and the back's animation meta), and the
+    /// recipe whose PGP/IMD/SRS grid uses the gold and iron gears and the two mining tools.
+    #[test]
+    fn the_block_breaker_is_carried() {
+        let id = "block_breaker";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"facing\""),
+            "{id} is not the jar's IRON_BLOCK template with six facing values"
+        );
+        for facing in ["north", "south", "east", "west", "up", "down"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("facing={facing}")),
+                "{id}'s blockstate has no facing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        for texture in ["block_destroyer_back", "block_destroyer_side"] {
+            assert!(
+                model.contains(texture)
+                    && has(&format!(
+                        "assets/industrialforegoing/textures/block/{texture}.png"
+                    )),
+                "{id}'s model does not name a carried {texture} texture"
+            );
+        }
+        assert!(
+            has("assets/industrialforegoing/textures/block/block_destroyer_back.png.mcmeta"),
+            "the jar's back-texture animation meta was not carried"
+        );
+        assert!(
+            read(&format!(
+                "data/industrialforegoing/loot_table/blocks/{id}.json"
+            ))
+            .contains(&format!("industrialforegoing:{id}")),
+            "{id}'s loot table does not drop it"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        for ingredient in [
+            "#c:plastics",
+            "#c:gears/gold",
+            "#c:gears/iron",
+            "minecraft:iron_pickaxe",
+            "minecraft:iron_shovel",
+            "#industrialforegoing:machine_frame/pity",
+            "minecraft:redstone",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json")
+                .contains("\"block.industrialforegoing.block_breaker\": \"Block Breaker\""),
+            "the jar's Block Breaker name is missing"
+        );
+    }
+
+    /// The fluid collector (slice 22): its carried jar shape, its IRON_BLOCK/SIX_WAY declaration,
+    /// the two `fluid_collector_*` textures its model names, and the recipe whose PBP/BMB/SRS grid
+    /// uses plastic, buckets, the pity frame, redstone and the iron-gear tag.
+    #[test]
+    fn the_fluid_collector_is_carried() {
+        let id = "fluid_collector";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"facing\""),
+            "{id} is not the jar's IRON_BLOCK template with six facing values"
+        );
+        for facing in ["north", "south", "east", "west", "up", "down"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("facing={facing}")),
+                "{id}'s blockstate has no facing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        for texture in ["fluid_collector_front", "fluid_collector_side"] {
+            assert!(
+                model.contains(texture)
+                    && has(&format!(
+                        "assets/industrialforegoing/textures/block/{texture}.png"
+                    )),
+                "{id}'s model does not name a carried {texture} texture"
+            );
+        }
+        assert!(
+            read(&format!(
+                "data/industrialforegoing/loot_table/blocks/{id}.json"
+            ))
+            .contains(&format!("industrialforegoing:{id}")),
+            "{id}'s loot table does not drop it"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        for ingredient in [
+            "#c:plastics",
+            "#c:gears/iron",
+            "minecraft:bucket",
+            "#industrialforegoing:machine_frame/pity",
+            "minecraft:redstone",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json")
+                .contains("\"block.industrialforegoing.fluid_collector\": \"Fluid Collector\""),
+            "the jar's Fluid Collector name is missing"
+        );
+    }
+
+    /// The fluid sieving machine (slice 23): its carried jar shape, its IRON_BLOCK/SIX_WAY
+    /// declaration, the `ore_sieve` texture its model names, and the jar's `pcp/ggg/aba` recipe.
+    #[test]
+    fn the_fluid_sieving_machine_is_carried() {
+        let id = "fluid_sieving_machine";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("ore_sieve")
+                && has("assets/industrialforegoing/textures/block/ore_sieve.png"),
+            "{id}'s model does not name a carried ore_sieve texture"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        for ingredient in [
+            "#c:plastics",
+            "industrialforegoing:pink_slime",
+            "minecraft:iron_bars",
+            "#industrialforegoing:machine_frame/advanced",
+            "#c:gears/gold",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json").contains(
+                "\"block.industrialforegoing.fluid_sieving_machine\": \"Fluid Sieving Machine\""
+            ),
+            "the jar's Fluid Sieving Machine name is missing"
+        );
+    }
+
+    #[test]
+    fn the_washing_factory_is_carried() {
+        let id = "washing_factory";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("ore_washer")
+                && has("assets/industrialforegoing/textures/block/ore_washer.png"),
+            "{id}'s model does not name a carried ore_washer texture"
+        );
+        // The jar's recipe names `industrialforegoing:meat_feeder`, which this package does not
+        // declare; carrying it would be a dead, unloadable file (measured in slice 2).
+        assert!(
+            !has(&format!("data/industrialforegoing/recipe/{id}.json")),
+            "the washing recipe needs an undeclared ingredient and must not be carried"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json")
+                .contains("\"block.industrialforegoing.washing_factory\": \"Washing Factory\""),
+            "the jar's Washing Factory name is missing"
+        );
+    }
+
+    #[test]
+    fn the_fermentation_station_is_carried() {
+        let id = "fermentation_station";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("ore_fermenter")
+                && has("assets/industrialforegoing/textures/block/ore_fermenter.png"),
+            "{id}'s model does not name a carried ore_fermenter texture"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        for ingredient in [
+            "#industrialforegoing:machine_frame/simple",
+            "#c:gears/gold",
+            "#c:plastics",
+            "#minecraft:logs",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json").contains(
+                "\"block.industrialforegoing.fermentation_station\": \"Fermentation Station\""
+            ),
+            "the jar's Fermentation Station name is missing"
+        );
+    }
+
+    #[test]
+    fn the_magma_generator_is_carried() {
+        let id = "mycelial_magma";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("mycelial_generator")
+                && model.contains("generator_front_magmatic")
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_front_magmatic.png"
+                )
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_side_magmatic.png"
+                )
+                && has("assets/industrialforegoing/textures/block/generators/generator_side.png"),
+            "{id}'s model chain does not name carried generator textures"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        for ingredient in [
+            "#c:storage_blocks/redstone",
+            "#industrialforegoing:machine_frame/advanced",
+            "minecraft:lava_bucket",
+            "minecraft:redstone",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            recipe.contains("\"BBB\"") && recipe.contains("\"BCB\"") && recipe.contains("\"RMR\""),
+            "{id}'s recipe is not the jar's BBB/BCB/RMR"
+        );
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json").contains(
+                "\"block.industrialforegoing.mycelial_magma\": \"Magma Mycelial Generator\""
+            ),
+            "the jar's Magma Mycelial Generator name is missing"
         );
     }
 }

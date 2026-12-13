@@ -1,6 +1,14 @@
 {
   "icon": "industrialforegoing:water_condensator",
   "items": [
+    "industrialforegoing:block_breaker",
+    "industrialforegoing:block_placer",
+    "industrialforegoing:fermentation_station",
+    "industrialforegoing:fluid_collector",
+    "industrialforegoing:fluid_placer",
+    "industrialforegoing:fluid_sieving_machine",
+    "industrialforegoing:mycelial_magma",
+    "industrialforegoing:washing_factory",
     "industrialforegoing:water_condensator"
   ],
   "title": "itemGroup.industrialforegoing_resource_production"

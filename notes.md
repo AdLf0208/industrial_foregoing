@@ -1,4 +1,4 @@
-# Industrial Foregoing — port notes (slice 2: the Water Condensator)
+# Industrial Foregoing — port notes (slice 24: the Washing Factory)
 
 Ported from **Industrial Foregoing 1.21-3.6.39**
 (`industrialforegoing-1.21-3.6.39.jar`, SHA-1
@@ -64,7 +64,33 @@ single block behind it for 1,000 FE and one item, resting 12 ticks while the cro
 10,000 FE buffer and a 40-tick bar that plants a seed in the cell two blocks above on the farmland
 one above for 1,000 FE (an 8-tick cooldown), spends the artefact's 20 FE on a powered miss and
 nothing on an uncharged buffer; the brief's "behind"/"FE untouched" wording was superseded by the
-artefact's `TOP_UP` area and `WorkAction(0.4, 20)`. The gap list at the end is the rest of the mod.
+artefact's `TOP_UP` area and `WorkAction(0.4, 20)`. slice 19 (0.2.18, 2026-11-24) is the
+**Fluid Placer**: a six-way machine with a fill-only 16,000 mB tank and a 10,000 FE buffer that
+writes one bucket into the cell opposite its facing for 1,000 FE and 1,000 mB on a 100-tick bar;
+the artefact's two stale config comments (400 FE, 8,000 mB) are rejected in favour of its fields.
+slice 20 (0.2.19, 2026-11-24) is the **Block Placer**, the fluid placer's sibling: a six-way machine
+with an **18-slot input container** (the tile's `3 * 6` field, not the Next-slice prose's 9), a
+10,000 FE buffer and a 100-tick bar that places the first block item into the cell opposite its
+facing for the artefact's 1,000 FE (its "400FE" comment is stale), consuming one; an empty input,
+an occupied cell or an uncharged buffer spends nothing. slice 21 (0.2.20, 2026-11-25) is the
+**Block Breaker**, the placer's sibling: a six-way machine with an **18-slot output container** (the
+tile's `3 * 6` field), a 10,000 FE buffer and a 100-tick bar that breaks the block in the cell
+opposite its facing into that container for the artefact's 1,000 FE (its "400FE" comment is stale
+too), while an empty cell or an uncharged buffer spends nothing. slice 22 (0.2.21, 2026-11-25) is
+the **Fluid Collector**, the pair's fluid counterpart: a six-way machine with a drain-only 16,000 mB
+tank and a 10,000 FE buffer that clears the source fluid in the cell opposite its facing and forces
+one bucket of it into the tank for exactly 1,000 FE on a 100-tick bar, while a source-less cell, a
+full tank or an uncharged buffer spends nothing. slice 23 (0.2.22, 2026-11-25) is the
+**Fluid Sieving Machine**: a four-way machine with a fill-only 8,000 mB tank of
+`industrialforegoing:fermented_ore_meat`, four sand slots, a one-slot output and a 10,000 FE buffer
+whose bar **rises** to 100 at 40 FE a tick, draining 100 mB and inserting the artefact's declared
+dust per completed operation; an empty tank, no sand, a full output or an uncharged buffer leaves
+everything untouched. slice 24 (0.2.23, 2026-11-25) is the **Washing Factory**: a four-way machine
+with a fill-only 8,000 mB tank of `industrialforegoing:meat`, a drain-only 8,000 mB tank of
+`industrialforegoing:raw_ore_meat`, a one-slot raw-material input and a 10,000 FE buffer whose bar
+rises to 100 at 60 FE a tick, draining 100 mB of meat, consuming one raw material and inserting
+100 mB of raw ore meat per operation; an empty slot leaves everything untouched. The gap list at
+the end is the rest of the mod.
 
 **Why this mod now:** it is the rank-0 `content`/`machines` core mod
 `precheck-mod.py industrialforegoing` offers (`DISPATCHABLE`, jar licence MIT,
@@ -3313,21 +3339,1178 @@ kept as `e2e-launcher-{cooldown-race,flake-do,flake-chamber,flake-sources,flake-
 > for byte; the new pure rules live in `src/plantsower.rs` and the glue in `src/plantsowernet.rs`.
 > The GUI filter, sludge/ether tanks and ether-bar replant are gaps.
 
+## Slice 19 — the Fluid Placer (`industrialforegoing:fluid_placer`, 0.2.18, 2026-11-24)
+
+**The slice: gap 9** ("the jar's other machines") and the 0.2.17 `## Next slice`, which named the
+Fluid Placer as the next honest `machines` unit because it reuses the declared-tank/write path
+slices 5–8 proved. The id is in the jar's 72 block families (`FINDINGS.md:35` in the current file;
+the brief and the earlier report say line 40 — a line-number drift, not a different artefact).
+Tier **machines** (ledger): one block entity, a FE buffer, one fill-only fluid tank, a server tick
+and a six-way placement Part — no renderer, no menu, no new hook. `src/runtime.rs` stays
+byte-identical; the new pure rules are in `src/fluidplacer.rs`, the glue in `src/fluidplacernet.rs`,
+the carried files in `tools/assemble_fluidplacer.py`.
+
+### The artefact, read first (`Buuz135/Industrial-Foregoing` at `ce2852db`)
+
+Three source files were fetched read-only from the pinned commit (no clone kept); the jar's
+blockstate, models, textures, recipe and advancement are the carried authority.
+
+| value | source | the artefact's number |
+|---|---|---|
+| `maxProgress` | `FluidPlacerConfig.java:31` | **100** (its comment agrees) |
+| `powerPerOperation` | `:34` | **1000** (the comment says "400FE" — stale, as in slices 16–18) |
+| `maxStoredPower` | `:37` | **10,000** |
+| `maxInputTankSize` | `:40` | **16,000** (the comment says 8000mB — stale) |
+| tank | `FluidPlacerTile.java:49-53` | `SidedFluidTankComponent("input", 16000, …)`, `Action.FILL`: fill-only from outside, `drainForced(BUCKET_VOLUME)` internally |
+| area / facing | tile `:43`, `RangeManager.RangeType.BEHIND` | the one cell opposite the six-way `facing` |
+| work | tile `:58-79` | with ≥1000 FE, a loaded/breakable cell whose fluid is not a source and ≥1000 mB: waterlog an un-waterlogged waterloggable target with water, else write the fluid's default block in an empty/flowing cell; drain 1000 mB, `WorkAction(1, 1000)` → `floor(100 × 1) = 100`-tick rest |
+| miss | tile `:80-83` | unloaded/protected/source cell or no energy: `WorkAction(1, 0)`, 0 FE, 100-tick rest; `increasePointer()` (no observable effect at range 0) |
+| block / recipe | `FluidPlacerBlock.java:35-51` | `IRON_BLOCK` template, `SIX_WAY` (`facing`, 6 values); `PBP/BMB/SRS` from plastic, water buckets, pity frame, redstone, `#c:gears/iron` |
+
+The port rejects both stale comments in favour of the fields, exactly as it did for the plant
+machines. `BlockUtils.canBlockBeBroken` is a NeoForge `BreakEvent` cancellation probe; the pin has
+no equivalent, so a loaded cell is treated as writable (recorded as a gap, not faked).
+
+### TDD, in order
+
+1. **Red** (`src/fluidplacer.rs`, eleven pure rules with `tick` at `todo!()`;
+   `evidence/industrialforegoing/sdk-test-red-slice19.log`): **`316 passed; 7 failed`**, every new
+   failure `not yet implemented: the fluid placer's per-operation 1000 mB, 1000 FE and 100-tick
+   cooldown` at `src/fluidplacer.rs:105:9`.
+2. **The rules** (`src/fluidplacer.rs`, a thirteenth pure module — `runtime.rs` stays byte-identical):
+   `Attempt`, `Step`, `FluidPlacer::{from_saved,bar_length,tick}`; 1,000 FE + 1,000 mB + the bar for
+   `Placed`, a full bar and no cost for `NoEnergy`/`NoFluid`/`Blocked`, and the speed/efficiency
+   variants.
+3. **Glue, red first** (`src/fluidplacernet.rs`, seven tests, `behind` at `todo!()`;
+   `sdk-test-red-slice19-glue.log`): **`327 passed; 3 failed`** —
+   `not yet implemented: the six-way face's opposite cell` (two area tests) plus the declared-id
+   census, which learned the new id. Green after the implementation and the census update:
+   **`330 passed, 0 failed`** (`sdk-test.log`, regenerated after the final build).
+
+### In game (`evidence/industrialforegoing-e2e/e2e-launcher-slice19.log`, phase DQ)
+
+```
+== DQ: the fluid placer writes one bucket for 1000 FE, an empty tank writes nothing ==
+  Fluid Placer at [350, 101, 0]: 0/10000 FE, empty 0/16000 mB, progress 57/100, pointing [351, 101, 0], facing west, augments speed 1 efficiency 1.00, t=9567
+  Fluid Placer at [350, 101, 0]: 9000/10000 FE, minecraft:water 1000/16000 mB, progress 97/100, pointing [351, 101, 0], facing west, augments speed 1 efficiency 1.00, t=9582
+  one bucket: water at the pointed cell, tank 2000 -> 1000 mB, 1000 FE, floor(100 * 1) bar
+  Fluid Placer at [353, 101, 0]: 10000/10000 FE, minecraft:empty 0/16000 mB, progress 98/100, pointing [354, 101, 0], facing west, augments speed 1 efficiency 1.00, t=9595
+  empty tank: cell stays air, FE and tank untouched
+PASS: … and the fluid placer writes one bucket of water into its pointed cell for exactly 1,000 FE, draining 1,000 mB from its declared tank and resting 100 ticks, while an empty tank leaves the cell, the tank and the FE untouched
+EXIT:0
+```
+
+The exact block id comes from `ctl block 351 101 0`'s `.name` (`minecraft:water`; `.state` is
+`minecraft:water[level=0]`, the source state's 26.3 spelling). The tank and bar come from the parsed
+`info` line; phase K crafts the placer's own `PBP/BMB/SRS` recipe (17 shaped recipes in the run).
+The control leg (same Nightly, no package) stops at its first `give` → `FAIL: the machine item did
+not register` → `EXIT:1` (`e2e-launcher-control-slice19.log`). `SELFTEST=fluidplacer` asserts lava at
+the pointed cell: `FAIL: the fluid written at the pointed cell is minecraft:water, expected
+minecraft:lava` → `EXIT:1` (`e2e-launcher-selftest-fluidplacer.log`).
+`check-e2e-logs.py industrialforegoing-e2e --strict` reads **73/73**.
+
+### Coverage (families this slice adds)
+
+| family | coverage |
+|---|---|
+| `industrialforegoing:fluid_placer` (block + item) | `tested` — DQ places it from its item, reads id and `facing west`; `content::the_fluid_placer_is_carried` |
+| its shaped recipe (`PBP/BMB/SRS`) | `tested` — phase K crafts it from `#c:plastics`, water buckets, `#c:gears/iron`, the pity frame and redstone; every ingredient consumed (see DQ log) |
+| the fill-only 16,000 mB declared tank | `tested` — DQ seeds 2,000 mB with `/industrialforegoing fluid` and reads 1,000 mB after one write |
+| the 100-tick bar, 1,000 FE and 1,000 mB | `tested` — DQ: 10,000 → 9,000 FE, 2,000 → 1,000 mB, bar inside 1..100; pure rule pins 100 exactly |
+| the pointed cell's fluid write | `tested` — `ctl block` at `[FPX+1, 101, 0]` reads `minecraft:water` |
+| the empty tank / uncharged buffer | `tested` — DQ's empty second box: cell air, FE and tank untouched |
+| waterlogging a waterloggable target | `unit-tested` only — no in-game waterloggable cell in this rig; the branch uses the pin's `set_block_property` |
+| placing a non-water fluid (lava, mod fluids) | `unit-tested` — the writer accepts any declared fluid id; the in-game leg uses water |
+| the FE/bar/tank carried on a broken machine's item | `unit-tested` — `fluidplacernet::tests`; no in-game break leg this slice |
+| augments on this machine | `ported, not exercised in game` — the shared seat and arithmetic are the condensator's phases M–Q |
+| GUI screen, redstone control, comparator, config file | `not ported` — gaps 1, 2, 7, 8 |
+| the pointer and the range-addon families | `not ported` — one cell at range 0; gap 9 |
+
+### Deviations and gaps this slice adds
+
+89. **Two stale config comments.** `powerPerOperation` says 400 FE (field 1000) and
+    `maxInputTankSize` says 8,000 mB (field 16,000). The fields are carried, as the game uses them.
+90. **No `BreakEvent` cancellation probe.** Upstream's `BlockUtils.canBlockBeBroken` can refuse a
+    protected cell; the pin has no fake-player break-event hook, so a loaded cell is writable.
+91. **The waterlogged branch has no in-game leg.** The pin's `set_block_property` writes the
+    property directly; the rig's pointed cell is plain air, so only the empty-cell branch is
+    proven in game.
+92. **The pointer is not saved.** At range 0 the area is one cell and `increasePointer()` wraps to
+    zero; a range-addon slice must persist it.
+
+### The package (0.2.18)
+
+| | |
+|---|---|
+| version | `0.2.18` |
+| pin | `native-mod`, format `native-1/0a875da…/e59da90…`, for 26.3 |
+| size | **480,481 B**, 533 entries (no packed `Cargo.lock`) |
+| SHA-256 | `5696e1ec05118a4e399795a0fee8f2c732d071c9a1387a662dc4866beaed4700` (two clean-lock builds `cmp`-identical) |
+| `check` | `industrialforegoing 0.2.18 (native-mod, …)`, exit 0 |
+| `fits` | `0a875da  made for`, `0b14f8a  fits`, both exit 0 |
+| gate | `verify-sdk-package.py industrialforegoing` **1/1**; `package matches the tree`, R9 clean |
+| tests | **330 passed, 0 failed** (`sdk-test.log`, regenerated after the final build at `Compiling industrialforegoing v0.2.18`) |
+| launcher | `Compiling industrialforegoing (1 of 1)`, `native-0a875da-905718024600`, exported `version = "0.2.18"` |
+
+The two `fits` runs used the local SDK mirror (`HORIZON_SDK_BASE=ports/_shared/sdk`) because the
+upstream GitHub releases API returned 404 during this run; the launcher's cached release list and
+the in-tree SDKs for both builds are the authority, and both verdicts are the tool's own.
+
+### The changelog for the 0.2.18 update
+
+> Updates the entry this campaign already has (retaining its open PR #1665, which carries 0.2.17).
+> **New: the Fluid Placer.** A six-way machine with an externally fill-only 16,000 mB tank, a
+> 10,000 FE buffer and a 100-tick bar. Its artefact's `RangeType.BEHIND` writes one bucket of the
+> tank's fluid into the cell opposite its `facing` for exactly 1,000 FE and 1,000 mB, waterlogging a
+> waterloggable target when the fluid is water; an empty tank, a source cell or an uncharged buffer
+> writes nothing and spends nothing. Proven in game: one bucket of water at the pointed cell with
+> the tank falling 2,000 → 1,000 mB and the buffer 10,000 → 9,000 FE, and an empty tank leaving the
+> cell, tank and FE untouched. The two stale config comments (400 FE, 8,000 mB) are rejected in
+> favour of the fields. `src/runtime.rs` is unchanged, byte for byte; the new pure rules live in
+> `src/fluidplacer.rs` and the glue in `src/fluidplacernet.rs`. The GUI, redstone control, the
+> range addons and the in-game waterloggable branch are gaps.
+
+## Slice 20 — the Block Placer (`industrialforegoing:block_placer`, 0.2.19, 2026-11-24)
+
+**The slice: gap 9** ("the jar's other machines") and the 0.2.18 `## Next slice`, which named the
+Block Placer as the fluid placer's sibling. `FINDINGS.md:32` lists `block_placer` among the jar's 72
+block families. Tier **machines** (ledger): one block entity, a FE buffer, an input container, a
+server tick and a six-way placement Part — **no tank, no renderer, no menu, no new hook**.
+`src/runtime.rs` stays byte-identical; the new pure rules are in `src/blockplacer.rs`, the glue in
+`src/blockplacernet.rs`, the carried files in `tools/assemble_blockplacer.py`.
+
+### The artefact, read first (`Buuz135/Industrial-Foregoing` at `ce2852db`)
+
+Three source files were fetched read-only from the pinned commit (no clone kept); the jar's
+blockstate, models, textures, recipe and advancement are the carried authority.
+
+| value | source | the artefact's number |
+|---|---|---|
+| `maxProgress` | `BlockPlacerConfig.java:31` | **100** (its comment agrees) |
+| `powerPerOperation` | `:34` | **1000** (the comment says "400FE" — stale, as in slices 16–19) |
+| `maxStoredPower` | `:37` | **10,000** |
+| input container | `BlockPlacerTile.java:49-53` | `SidedInventoryComponent("input", 54, 22, 3 * 6, 0)` → **18 slots** (the Next-slice prose said 9 — the field wins) |
+| area / facing | tile `:43`, `RangeManager.RangeType.BEHIND` | the one cell opposite the six-way `facing`, at range 0 |
+| work | tile `:58-79` | with ≥1000 FE, a loaded/breakable cell that `isEmptyBlock`, the first non-empty `BlockItem` in the 18 slots is placed by the fake player (`increasePointer()`), one consumed, `WorkAction(1, 1000)` → **100-tick** cooldown |
+| miss | tile `:80-83` | unloaded/occupied cell, no block item or no energy → `WorkAction(1, 0)`, **0 FE**, 100-tick cooldown |
+| energy storage | tile `:85-87` | `EnergyStorageComponent<>(10000, 10, 20)` |
+| block / recipe | `BlockPlacerBlock.java:35-51` | `IRON_BLOCK` template, `SIX_WAY` (`facing`); `PDP/DMD/PRP` from plastic, **dropper**, pity frame, redstone |
+
+The stale "400FE" comment and the prose's "9-slot" are rejected in favour of the fields, exactly as
+slices 16–19 rejected their stale config comments. `BlockUtils.canBlockBeBroken` is a NeoForge
+`BreakEvent` cancellation probe; the pin has no equivalent, so a loaded cell is treated as writable
+(recorded as a gap, not faked). Unlike the sibling fluid placer, this machine has **no tank**.
+
+### TDD, in order
+
+1. **Red** (`src/blockplacer.rs`, eleven pure rules with `tick` at `todo!()`;
+   `evidence/industrialforegoing/sdk-test-red-slice20.log`): **`334 passed; 7 failed`**, every new
+   failure `not yet implemented: the block placer's per-operation 1000 FE, one consumed item and
+   100-tick cooldown` at `src/blockplacer.rs:96:9`.
+2. **The rules** (`src/blockplacer.rs`, a fourteenth pure module — `runtime.rs` stays byte-identical):
+   `Attempt`, `Step`, `BlockPlacer::{from_saved,bar_length,tick}`; 1,000 FE + one consumed item +
+   the bar for `Placed`, a full bar and no cost for `NoEnergy`/`NoBlock`/`Blocked`, and the
+   speed/efficiency variants. Green: **341 passed, 0 failed**.
+3. **Glue, red first** (`src/blockplacernet.rs`, six tests, `behind` at `todo!()`;
+   `sdk-test-red-slice20-glue.log`): **`344 passed; 3 failed`** —
+   `not yet implemented: the six-way face's opposite cell` (two area tests) plus the declared-id
+   census, which learned the new id. Green after the implementation and the census update:
+   **348 passed, 0 failed** (`sdk-test.log`, regenerated after the final build at
+   `Compiling industrialforegoing v0.2.19`).
+
+### In game (`evidence/industrialforegoing-e2e/e2e-launcher-slice20.log`, phase DR)
+
+```
+== DR: the block placer places one block for 1000 FE, an empty input writes nothing ==
+  Block Placer at [360, 101, 0]: 0/10000 FE, progress 41/100, pointing [361, 101, 0], facing west, input 1x minecraft:stone, augments speed 1 efficiency 1.00, t=9996
+  Block Placer at [360, 101, 0]: 9000/10000 FE, progress 99/100, pointing [361, 101, 0], facing west, input empty, augments speed 1 efficiency 1.00, t=10010
+  one block: stone at the pointed cell, the input consumed, 1000 FE, floor(100 * 1) bar
+  Block Placer at [363, 101, 0]: 10000/10000 FE, progress 97/100, pointing [364, 101, 0], facing west, input empty, augments speed 1 efficiency 1.00, t=10026
+  empty input: cell stays air, FE and input untouched
+PASS: … and the block placer places one minecraft:stone from its 18-slot input into the cell opposite its facing for exactly 1,000 FE and a 100-tick rest, consuming the one stone, while an empty input leaves the cell and the FE untouched
+EXIT:0
+```
+
+The cell is `ctl block 361 101 0`'s `.name` (`minecraft:stone`); the input and bar come from the
+parsed `info` line; phase K crafts the placer's own `PDP/DMD/PRP` recipe (18 shaped recipes in the
+run). The control leg (same Nightly, no package) stops at its first `give` → `FAIL: the machine
+item did not register` → `EXIT:1` (`e2e-launcher-control-slice20.log`).
+`SELFTEST=blockplacer` asserts dirt at the pointed cell: `FAIL: the block written at the pointed
+cell is minecraft:stone, expected minecraft:dirt` → `EXIT:1`
+(`e2e-launcher-selftest-blockplacer.log`). `check-e2e-logs.py industrialforegoing-e2e --strict`
+reads **77/77**.
+
+### Coverage (families this slice adds)
+
+| family | coverage |
+|---|---|
+| `industrialforegoing:block_placer` (block + item) | `tested` — DR places it from its item, reads id and `facing west`; `content::the_block_placer_is_carried` |
+| its shaped recipe (`PDP/DMD/PRP`) | `tested` — phase K crafts it from `#c:plastics`, droppers, the pity frame and redstone; every ingredient consumed (see DR log) |
+| the 18-slot input container | `tested` — DR seeds one stone in `container.0`, reads `input 1x minecraft:stone`, then `input empty` after the placement; `blockplacernet::tests::the_container_declares_eighteen_input_slots` |
+| the 100-tick bar and 1,000 FE | `tested` — DR: 10,000 → 9,000 FE, bar inside 1..100; pure rule pins 100 exactly |
+| the pointed cell's block write | `tested` — `ctl block` at `[BPX+1, 101, 0]` reads `minecraft:stone` |
+| the empty input / uncharged buffer | `tested` — DR's second box: cell air, FE and input untouched; pure rule pins `NoEnergy`/`NoBlock` |
+| the block item's block-state choice | `unit-tested` — the writer uses the item's block's default state; the in-game leg uses `minecraft:stone` |
+| the FE/bar/input carried on a broken machine's item | `unit-tested` — `blockplacernet::tests`; no in-game break leg this slice |
+| augments on this machine | `ported, not exercised in game` — the shared seat and arithmetic are the condensator's phases M–Q |
+| GUI screen, redstone control, comparator, config file | `not ported` — gaps 1, 2, 7, 8 |
+| the pointer and the range-addon families | `not ported` — one cell at range 0; gap 9 |
+
+### Deviations and gaps this slice adds
+
+93. **Two prose fields are wrong.** `powerPerOperation`'s comment says "400FE" (field 1000) and
+    the 0.2.18 Next-slice prose says a 9-slot input (the tile's `3 * 6` field is 18). The fields are
+    carried, as the game uses them.
+94. **No `BreakEvent` cancellation probe.** Upstream's `BlockUtils.canBlockBeBroken` can refuse a
+    protected cell; the pin has no fake-player break-event hook, so a loaded cell is writable.
+95. **The fake player is simplified.** Upstream places through `IFFakePlayer.placeBlock` (blocks,
+    states, directions and block entity data of the item); the pin writes the item's block's default
+    state with `set_block` and consumes one. The in-game leg proves the plain-block case only.
+
+### The package (0.2.19)
+
+| | |
+|---|---|
+| version | `0.2.19` |
+| pin | `native-mod`, format `native-1/0a875da…/e59da90…`, for 26.3 |
+| size | **494,293 B**, 546 entries (no packed `Cargo.lock`) |
+| SHA-256 | `bf5ff409565853177ff146c67d67177a988d02ea33e7fb910e955bc18b73a05f` (two clean-lock builds `cmp`-identical) |
+| `check` | `industrialforegoing 0.2.19 (native-mod, …)`, exit 0 |
+| `fits` | `0a875da  made for`, `0b14f8a  fits`, both exit 0 (full 40-hex shas; no API 404 this run) |
+| gate | `verify-sdk-package.py industrialforegoing` **1/1**; `package matches the tree`, R9 clean |
+| tests | **348 passed, 0 failed** (`sdk-test.log`, regenerated after the final build at `Compiling industrialforegoing v0.2.19`) |
+| launcher | `Compiling industrialforegoing (1 of 1)`, `native-0a875da-fdff3794cacf`, exported `version = "0.2.19"` |
+
+### The changelog for the 0.2.19 update
+
+> Updates the entry this campaign already owns. 0.2.18 is verified but was never published upstream
+> (the release API 404'd), so this version supersedes it. **New: the Block Placer.** A six-way machine
+> with an 18-slot input container, a 10,000 FE buffer and a 100-tick bar. Its artefact's
+> `RangeType.BEHIND` places the first block item into the cell opposite its `facing` for exactly
+> 1,000 FE, consuming one; an empty input, an occupied cell or an uncharged buffer places nothing
+> and spends nothing. Proven in game: one stone at the pointed cell with the input falling from one
+> to zero and the buffer from 10,000 to 9,000 FE, and an empty input leaving the cell and FE
+> untouched. The carried `PDP/DMD/PRP` recipe crafts in game. The artefact's stale "400FE" comment
+> and the earlier 9-slot prose are rejected in favour of its fields (1,000 FE, 18 slots).
+> `src/runtime.rs` is unchanged, byte for byte; the new pure rules live in `src/blockplacer.rs` and
+> the glue in `src/blockplacernet.rs`. The GUI, redstone control, the range addons and the
+> fake-player break probe are gaps.
+
+## Slice 21 — the Block Breaker (`industrialforegoing:block_breaker`, 0.2.20, 2026-11-25)
+
+**The slice: gap 9** ("the jar's other machines") and the 0.2.19 `## Next slice`, which named the
+Block Breaker as the placer's sibling. `FINDINGS.md:31` lists `block_breaker` beside `block_placer`
+among the jar's 72 block families. Tier **machines** (ledger): one block entity, an FE buffer, an
+18-slot output container, a server tick and a six-way placement Part — **no tank, renderer, menu or
+new hook**. `src/runtime.rs` stays byte-identical; the new pure rules are in `src/blockbreaker.rs`,
+the glue in `src/blockbreakernet.rs`, the carried files in `tools/assemble_blockbreaker.py`.
+
+### The artefact, read first (`Buuz135/Industrial-Foregoing` at `ce2852db`)
+
+Three source files were fetched read-only from the pinned commit (no clone kept); the jar's
+blockstate, models, textures, recipe and advancement are the carried authority.
+
+| value | source | the artefact's number |
+|---|---|---|
+| `maxProgress` | `BlockBreakerConfig.java:31` | **100** (its comment agrees) |
+| `powerPerOperation` | `:34` | **1000** (the comment says "400FE" — stale, as in slices 16–20) |
+| `maxStoredPower` | `:37` | **10,000** |
+| output container | `BlockBreakerTile.java:49-53` | `SidedInventoryComponent("output", 54, 22, 3 * 6, 0)` → **18 slots** |
+| area / facing | tile `:43`, `RangeManager.RangeType.BEHIND` | the one cell opposite the six-way `facing`, at range 0 |
+| work | tile `:58-79` | with ≥1000 FE, a loaded/non-empty/harvestable cell, a netherite pickaxe gates the harvest, `BlockUtils.getBlockDrops` are inserted into the output (excess spawned), the cell is set to air, `WorkAction(1, 1000)` → **100-tick** cooldown |
+| miss | tile `:80-83` | unloaded/empty/unharvestable cell or no energy → `WorkAction(1, 0)`, **0 FE**, 100-tick cooldown |
+| energy storage | tile `:85-87` | `EnergyStorageComponent<>(10000, 10, 20)` |
+| block / recipe | `BlockBreakerBlock.java:35-51` | `IRON_BLOCK` template, `SIX_WAY` (`facing`); `PGP/IMD/SRS` from plastic, a gold gear, an iron pickaxe, the pity frame, an iron shovel, an iron gear and redstone |
+
+The stale "400FE" comment is rejected in favour of the field, exactly as in slices 16–20. Unlike
+its sibling placer, this machine has an **output container and no input**.
+
+### TDD, in order
+
+1. **Red** (`src/blockbreaker.rs`, eleven pure rules with `tick` at `todo!()`;
+   `evidence/industrialforegoing/sdk-test-red-slice21.log`): **`352 passed; 7 failed`**, every new
+   failure `not yet implemented: the block breaker's per-operation 1000 FE, one routed drop and
+   100-tick cooldown` at `src/blockbreaker.rs:97:9`.
+2. **Glue, red first** (`src/blockbreakernet.rs`, with `behind`/`area` at `todo!()`;
+   `sdk-test-red-slice21-glue.log`): **`362 passed; 3 failed`** — two `not yet implemented` area
+   tests plus the declared-id census learning `block_breaker`. Green after the implementation and
+   the census update: **366 passed, 0 failed** (`sdk-test.log`, regenerated after the final build at
+   `Compiling industrialforegoing v0.2.20`).
+
+### In game (`evidence/industrialforegoing-e2e/e2e-launcher-slice21.log`, phase DS)
+
+```
+== DS: the block breaker breaks one block for 1000 FE, an empty cell leaves everything untouched ==
+  Block Breaker at [370, 101, 0]: 0/10000 FE, progress 38/100, pointing [371, 101, 0], facing west, output empty, augments speed 1 efficiency 1.00, t=12796
+  Block Breaker at [370, 101, 0]: 9000/10000 FE, progress 95/100, pointing [371, 101, 0], facing west, output 1x minecraft:stone, augments speed 1 efficiency 1.00, t=12828
+  Items: 370, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:stone"}]
+  one block: air at the pointed cell, one minecraft:stone in container.0, 1000 FE, floor(100 * 1) bar
+  Block Breaker at [373, 101, 0]: 10000/10000 FE, progress 93/100, pointing [374, 101, 0], facing west, output empty, augments speed 1 efficiency 1.00, t=12854
+  empty cell: cell air, FE and output untouched
+PASS: … the block breaker breaks one minecraft:stone in the cell opposite its facing into container.0 of its 18-slot output for exactly 1,000 FE and a 100-tick rest, leaving air behind, while an empty cell leaves the cell, the output and the FE untouched
+EXIT:0
+```
+
+The cell is `ctl block 371 101 0`'s `.name` (`minecraft:air` after the break); the buffer, bar and
+output come from the parsed `info` line and `data get block … Items`. Phase K crafts the breaker's
+own `PGP/IMD/SRS` recipe (the log reads
+`the block breaker … -> {"count": 1, "item": "industrialforegoing:block_breaker", "slot": 200}`).
+The control leg (same Nightly, no package) stops at its first `give` → `FAIL: the machine item did
+not register` → `EXIT:1` (`e2e-launcher-control-slice21.log`).
+`SELFTEST=blockbreaker` asserts dirt in `container.0`:
+`FAIL: the drop id in container.0 is minecraft:stone, expected minecraft:dirt` → `EXIT:1`
+(`e2e-launcher-selftest-blockbreaker.log`). One pre-existing timing flake (phase O's speed-4 bar
+resetting inside an 18-tick window, 52 → 60) is kept as
+`e2e-launcher-flake-augment-slice21.log`; no assertion was weakened.
+`check-e2e-logs.py industrialforegoing-e2e --strict` reads **81/81**.
+
+### Coverage (families this slice adds)
+
+| family | coverage |
+|---|---|
+| `industrialforegoing:block_breaker` (block + item) | `tested` — DS places it from its item, reads id and `facing west`; `content::the_block_breaker_is_carried` |
+| its shaped recipe (`PGP/IMD/SRS`) | `tested` — phase K crafts it from `#c:plastics`, `#c:gears/gold`, `#c:gears/iron`, the two mining tools, the pity frame and redstone; every ingredient consumed |
+| the 18-slot output container | `tested` — DS reads one stone in `container.0`; `blockbreakernet::tests::the_container_declares_eighteen_output_slots` |
+| the 100-tick bar and 1,000 FE | `tested` — DS: 10,000 → 9,000 FE, bar inside 1..100; pure rule pins 100 exactly |
+| the pointed cell's block removal | `tested` — `ctl block 371 101 0` reads `minecraft:air` after the break |
+| the empty cell / uncharged buffer | `tested` — DS's second box: cell air, FE and output untouched; pure rule pins `NoEnergy`/`Empty` |
+| the broken block's drop item | `tested` — `data get block … Items` reads `{count: 1, Slot: 0b, id: "minecraft:stone"}`; the selftest inverts it to dirt |
+| the FE/bar/output carried on a broken machine's item | `unit-tested` — `blockbreakernet::tests`; no in-game break leg this slice |
+| augments on this machine | `ported, not exercised in game` — the shared seat and arithmetic are the condensator's phases M–Q |
+| GUI screen, redstone control, comparator, config file | `not ported` — gaps 1, 2, 7, 8 |
+| the pointer and the range-addon families | `not ported` — one cell at range 0; gap 9 |
+
+### Deviations and gaps this slice adds
+
+96. **The drop is the block's own item, not the loot-table roll.** The artefact's
+    `BlockUtils.getBlockDrops` is a tool-less `Block.getDrops`, which at 26.3 gives `minecraft:cobblestone`
+    for stone; the pin cannot express that shape with the tool the fake player holds, so the port
+    routes `Block.asItem` — stone → one `minecraft:stone` — into the output, which is the in-game
+    assertion. The fake-player harvest gate is simplified for the same reason (as in slice 20's
+    `placeBlock` stand-in).
+97. **No `BreakEvent` cancellation probe.** Upstream's `BlockUtils.canBlockBeBroken` can refuse a
+    protected cell; the pin has no fake-player break-event hook, so a loaded cell is treated as
+    breakable (the same gap slice 20 recorded for placement).
+
+### The package (0.2.20)
+
+| | |
+|---|---|
+| version | `0.2.20` |
+| pin | `native-mod`, format `native-1/0a875da91dbb0fdcb7ba8c42c11341aa229af51a/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **507,683 B**, 559 files (no packed `Cargo.lock`) |
+| SHA-256 | `a551748585262c6cf62fe70569749666e97019bcb19f0df476ca8f844a7557ab` (two clean-lock builds `cmp`-identical) |
+| `check` | `industrialforegoing 0.2.20 (native-mod, …)`, exit 0 |
+| `fits` | `0a875da  made for`, `0b14f8a  fits`, both exit 0 (full 40-hex shas) |
+| gate | `verify-sdk-package.py industrialforegoing` **1/1**; `package matches the tree`, R9 clean |
+| tests | **366 passed, 0 failed** (`sdk-test.log`, regenerated after the final build at `Compiling industrialforegoing v0.2.20`) |
+| launcher | `Compiling industrialforegoing (1 of 1)`, `native-0a875da-c7bf1787e4de`, exported `version = "0.2.20"` |
+
+### The changelog for the 0.2.20 update
+
+> Updates the entry this campaign already owns. 0.2.19 is verified but was never published upstream
+> (the release API 404'd), so this version supersedes it. **New: the Block Breaker.** A six-way machine
+> with an 18-slot output container, a 10,000 FE buffer and a 100-tick bar. Its artefact's
+> `RangeType.BEHIND` breaks the block in the cell opposite its `facing` into that output for exactly
+> 1,000 FE, leaving air behind; an empty cell or an uncharged buffer breaks nothing and spends
+> nothing. Proven in game: one `minecraft:stone` in `container.0`, the cell reading air and the
+> buffer falling 10,000 → 9,000 FE, while an empty cell leaves all three untouched. The carried
+> `PGP/IMD/SRS` recipe crafts in game. The artefact's stale "400FE" comment is rejected in favour of
+> the field. `src/runtime.rs` is unchanged, byte for byte; the new pure rules live in
+> `src/blockbreaker.rs` and the glue in `src/blockbreakernet.rs`. The loot-table drop shape and the
+> break-event probe are recorded gaps; the GUI and range addons remain out of scope.
+
+## Slice 22 — the Fluid Collector (`industrialforegoing:fluid_collector`, 0.2.21, 2026-11-25)
+
+**The slice: gap 9** ("the jar's other machines") and the 0.2.20 `## Next slice`, which named the
+Fluid Collector as the placement pair's fluid counterpart. `FINDINGS.md:35` lists `fluid_collector`
+beside `fluid_placer` among the jar's 72 block families. Tier **machines** (ledger): one block
+entity, a 10,000 FE buffer, a drain-only 16,000 mB tank, a server tick and a six-way placement Part —
+**no tank on the item, renderer, menu or new hook**. `src/runtime.rs` stays byte-identical; the new
+pure rules are in `src/fluidcollector.rs`, the glue in `src/fluidcollectornet.rs`, the carried files
+in `tools/assemble_fluidcollector.py`.
+
+### The artefact, read first (`Buuz135/Industrial-Foregoing` at `ce2852db`)
+
+Three source files fetched read-only from the pinned commit (no clone kept); the jar's blockstate,
+models, textures, recipe and advancement are the carried authority.
+
+| value | source | the artefact's number |
+|---|---|---|
+| `maxProgress` | `FluidCollectorConfig.java:33` | **100** (its comment agrees) |
+| `powerPerOperation` | `:36` | **1000** (the comment says "400FE" — stale, as in slices 16–21) |
+| `maxStoredPower` | `:39` | **10,000** |
+| `maxOutputTankSize` | `:42` | **16,000** (the comment says "8000mB" — stale) |
+| area / facing | `FluidCollectorTile.java:55`, `RangeManager.RangeType.BEHIND` | the one cell opposite the six-way `facing`, at range 0 |
+| work | tile `:65-85` | with ≥1,000 FE and a loaded, non-empty, breakable cell whose `getFluidState().isSource()`: a `WATERLOGGED` target is set to false otherwise the cell is set to air, `fillForced` adds `FluidType.BUCKET_VOLUME` mB of that fluid, `WorkAction(1, 1000)` → **100-tick** cooldown |
+| miss | tile `:83-84` | no energy, no source, a different fluid with no room, or a full tank → `WorkAction(1, 0)`, **0 FE**, 100-tick cooldown |
+| output tank | tile `:56-60` | `SidedFluidTankComponent("output", …, 16000, …)`, `Action.DRAIN` — the machine fills it itself |
+| block / recipe | `FluidCollectorBlock.java:41-65` | `IRON_BLOCK` template, `SIX_WAY` (`facing`); `PBP/BMB/SRS` from plastic, buckets, the pity frame, redstone and `#c:gears/iron` |
+
+Both stale comments are rejected in favour of the fields, exactly as in slices 16–21. Unlike its
+sibling the Fluid Placer, this machine's tank is **drain-only** and has no fluid-seed command: the
+machine fills it from the world.
+
+### TDD, in order
+
+1. **Red** (`src/fluidcollector.rs`, eleven pure rules with `tick` at `todo!()`;
+   `evidence/industrialforegoing/sdk-test-red-slice22.log`): **`370 passed; 7 failed`**, every new
+   failure `not yet implemented: the fluid collector's per-operation 1000 FE, one bucket and
+   100-tick cooldown` at `src/fluidcollector.rs:107:9`.
+2. **Glue, red first** (`src/fluidcollectornet.rs`, with `behind`/`area` at `todo!()`;
+   `sdk-test-red-slice22-glue.log`): **`380 passed; 4 failed`** — two `not yet implemented` area
+   tests, the declared-id census learning `fluid_collector`, and `the_fluid_collector_is_carried`
+   before its files existed. Green after the implementations and the carry: **384 passed, 0 failed**
+   (`sdk-test.log`, regenerated after the final build at `Compiling industrialforegoing v0.2.21`).
+
+### In game (`evidence/industrialforegoing-e2e/e2e-launcher-slice22.log`, phase DT)
+
+```
+== DT: the fluid collector clears a source and fills its tank for 1000 FE, an empty cell stays untouched ==
+  Fluid Collector at [380, 101, 0]: 0/10000 FE, empty 0/16000 mB, progress 55/100, pointing [381, 101, 0], facing west, augments speed 1 efficiency 1.00, t=11078
+  Fluid Collector at [380, 101, 0]: 9000/10000 FE, minecraft:water 1000/16000 mB, progress 98/100, pointing [381, 101, 0], facing west, augments speed 1 efficiency 1.00, t=11098
+  fluids: 380, 101, 0 has the following block data: [{Amount: 1000, Fluid: "minecraft:water"}]
+  one bucket: cell cleared to air, water 1000/16000 mB in the declared tank, 1000 FE, floor(100 * 1) bar
+  Fluid Collector at [384, 101, 0]: 10000/10000 FE, empty 0/16000 mB, progress 97/100, pointing [384, 100, 0], facing up, augments speed 1 efficiency 1.00, t=11115
+  empty cell: cell air, FE and tank untouched
+PASS: … the fluid collector clears one water source in the cell opposite its facing, forces 1,000 mB of minecraft:water into its declared 16,000 mB drain-only tank for exactly 1,000 FE and a 100-tick rest (the saved fluids list reads the same id and amount), while a cell with no source leaves the cell, the tank and the FE untouched
+EXIT:0
+```
+
+The cell is `ctl block 381 101 0`'s `.name` (air after the clear); the buffer, bar and tank come
+from the parsed `info` line and `data get block … fluids`. A one-cell stone basin around the
+pointed cell keeps the source from flowing away before the attempt and keeps the cleared cell air.
+Phase K crafts the collector's `PBP/BMB/SRS` recipe. The control leg (same Nightly, no package)
+stops at its first `give` → `FAIL: the machine item did not register` → `EXIT:1`
+(`e2e-launcher-control-slice22.log`). `SELFTEST=fluidcollector` inverts the collected fluid id:
+`FAIL: the fluid id in the tank is minecraft:water, expected minecraft:lava` → `EXIT:1`
+(`e2e-launcher-selftest-fluidcollector.log`). Earlier-phase timing flakes were kept as
+`e2e-launcher-flake-drill-facing-slice22.log`, `e2e-launcher-flake-sources-slice22.log` and
+`e2e-launcher-slice22-final.log` (the first green run's gatherer-cooldown retry); no assertion was
+weakened.
+`check-e2e-logs.py industrialforegoing-e2e --strict` reads **88/88**.
+
+### Coverage (families this slice adds)
+
+| family | coverage |
+|---|---|
+| `industrialforegoing:fluid_collector` (block + item) | `tested` — DT places it from its item, reads id and `facing west`; `content::the_fluid_collector_is_carried` |
+| its shaped recipe (`PBP/BMB/SRS`) | `tested` — phase K crafts it from `#c:plastics`, `#c:gears/iron`, buckets, the pity frame and redstone; every ingredient consumed |
+| the 16,000 mB drain-only tank | `tested` — DT reads `minecraft:water 1000/16000 mB` from the parsed `info` line and `{Amount: 1000, Fluid: "minecraft:water"}` from the saved `fluids` list; `fluidcollectornet::tests::the_tank_is_drain_only_and_sixteen_thousand_millibuckets` |
+| the 100-tick bar and 1,000 FE | `tested` — DT: 10,000 → 9,000 FE, bar inside 1..100; pure rule pins 100 exactly |
+| the pointed source's removal | `tested` — `ctl block 381 101 0` reads `minecraft:air` after the collection |
+| the source-less cell / different-fluid / full tank / uncharged buffer | `tested` — DT's second box: cell air, FE and tank untouched; pure rule pins `NoFluid`/`Full`/`NoEnergy` |
+| the FE/bar/tank carried on a broken machine's item | `unit-tested` — `fluidcollectornet::tests`; no in-game break leg this slice |
+| augments on this machine | `ported, not exercised in game` — the shared seat and arithmetic are the condensator's phases M–Q |
+| GUI screen, redstone control, comparator, config file | `not ported` — gaps 1, 2, 7, 8 |
+| the pointer and the range-addon families | `not ported` — one cell at range 0; gap 9 |
+
+### Deviations and gaps this slice adds
+
+98. **The source is recognised through the declared fluid state, not a block id.** Upstream's
+    `level.getFluidState(pointed).isSource()` accepts any mod fluid; the pin exposes
+    `LevelHost::fluid_state` with `source`/`is_empty` and a resolved `FluidKey`, so the port reads
+    that and forces the bucket of the fluid actually found. Water and lava are the only world
+    fluids at 26.3, but the rule is fluid-agnostic.
+99. **The `Action.DRAIN` tank has no capability fill face.** As in slice 6's extractor, the machine
+    fills its own tank through its saved `fluids` compound; a pack cannot insert a mod fluid into a
+    block tank at this pin anyway, so no behaviour is lost.
+
+### The package (0.2.21)
+
+| | |
+|---|---|
+| version | `0.2.21` |
+| pin | `native-mod`, format `native-1/0a875da91dbb0fdcb7ba8c42c11341aa229af51a/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **521,177 B**, 571 files (no packed `Cargo.lock`) |
+| SHA-256 | `be7d18b3be923713ae0df8bbb18993b6a44bc98e00aacbb28842900c7f4b3208` (two clean-lock builds `cmp`-identical) |
+| `check` | `industrialforegoing 0.2.21 (native-mod, …)`, exit 0 |
+| `fits` | `0a875da  made for`, `0b14f8a  fits`, both exit 0 (full 40-hex shas) |
+| gate | `verify-sdk-package.py industrialforegoing` **1/1**; `package matches the tree`, R9 clean |
+| tests | **384 passed, 0 failed** (`sdk-test.log`, regenerated after the final build at `Compiling industrialforegoing v0.2.21`) |
+| launcher | `Compiling industrialforegoing (1 of 1)`, `native-0a875da-5e758fc74537`, exported `version = "0.2.21"` |
+
+### The changelog for the 0.2.21 update
+
+> Updates the entry this campaign already owns. 0.2.20 is verified but was never published upstream
+> (the release API 404'd), so this version supersedes it. **New: the Fluid Collector.** A six-way
+> machine with a drain-only 16,000 mB tank, a 10,000 FE buffer and a 100-tick bar. Its artefact's
+> `RangeType.BEHIND` clears the source-fluid cell opposite its `facing`, forces exactly 1,000 mB of
+> that fluid into the tank and spends exactly 1,000 FE; a cell with no source, a full or
+> different-fluid tank or an uncharged buffer clears nothing and spends nothing. Proven in game:
+> one water source becomes air, the saved `fluids` list reads `minecraft:water 1000`, the buffer
+> falls 10,000 → 9,000 FE, while an empty cell leaves the cell, tank and buffer untouched. The
+> carried `PBP/BMB/SRS` recipe crafts in game. Both stale config comments ("400FE", "8000mB") are
+> rejected in favour of the fields. `src/runtime.rs` is unchanged, byte for byte; the new pure rules
+> live in `src/fluidcollector.rs` and the glue in `src/fluidcollectornet.rs`.
+
+## Slice 23 — the Fluid Sieving Machine (`industrialforegoing:fluid_sieving_machine`, 0.2.22, 2026-11-25)
+
+**The slice: gap 9** ("the jar's other machines") and 0.2.21's `## Next slice`, which named the
+Fluid Sieving Machine beside `fluid_collector` (`FINDINGS.md:35`). Tier **machines** (ledger
+authority): one block entity, an FE buffer, one tank, a five-slot container, a server tick and a
+placement Part — **no renderer, menu or new hook**. `src/runtime.rs` stays byte-identical; the new
+pure rules are in `src/fluidsieving.rs`, the glue in `src/fluidsievingnet.rs`, the carried files in
+`tools/assemble_fluidsieving.py`, and the e2e in phase DU with `tools/parse_fluidsieving.py`.
+
+### The artefact, read first (`Buuz135/Industrial-Foregoing` at `ce2852db`)
+
+Three source files and the jar's blockstate/model/recipe/loot were fetched read-only from the pinned
+commit (no clone kept); the jar is the authority for every carried file.
+
+| value | source | the artefact's number |
+|---|---|---|
+| `maxProgress` | `FluidSievingMachineConfig.java:33` | **100** (its comment agrees) |
+| `powerPerTick` | `:36` | **40** (its comment agrees) |
+| `maxStoredPower` | `:39` | **10,000** |
+| `maxTankSize` | `:42` | **8,000** (its comment agrees) |
+| tank / validator | tile `:61-75` | `SidedFluidTankComponent("input", 8000, …)`, `Action.FILL`, validator `ModuleCore.FERMENTED_ORE_MEAT.getSourceFluid()` |
+| inventories | tile `:76-89` | `sand`: 4 slots, `ItemTags.SAND`, output filter false; `output`: 1 slot |
+| `canIncrease()` | tile `:92-95` | input **≥100 mB**, sand non-empty, and the output can take the dust |
+| `onFinish()` | tile `:98-110` | shrink one sand, insert `getOutputDust(fluid)`, `drainForced(100, EXECUTE)` |
+| dust | `OreTitaniumFluidType.java:64-72` | preferred item of `c:dusts/<material>` named by the fluid's `ORE_FLUID_TAG` |
+| block / recipe | `FluidSievingMachineBlock.java:41-65` | `IRON_BLOCK` template, **`RotationType.FOUR_WAY`**, `pcp/ggg/aba` (plastic, pink slime, iron bars, advanced frame, gold gear) |
+
+**The brief said "six-way Part"; the artefact wins.** `getRotationType()` returns `FOUR_WAY` and the
+jar's blockstate holds four `subfacing` variants (`north/south/east/west`), no `up`/`down`. The port
+declares `subfacing`, uses `facing_for_yaw`, and has **no working cell** at all — its "working area"
+is its own sand and output inventory. The three config comments all match their fields here, so
+unlike slices 16–22 there is no stale comment to reject.
+
+### TDD, in order
+
+1. **Red 1** (`src/fluidsieving.rs`, `bar_length`/`tick` at `todo!()`;
+   `evidence/industrialforegoing/sdk-test-red-slice23.log`): **387 passed; 7 failed**, every new
+   failure `not yet implemented: the sieving bar's per-tick FE, rise, reset and one-hundred-mB drain`
+   at `src/fluidsieving.rs:114:9` (the bar-length one at `:108:9`).
+2. **Red 2** (`src/fluidsievingnet.rs`, `tanks`/`container`/`behind` at `todo!()` plus the declared-id
+   census and carried-file test; `sdk-test-red-slice23-glue.log`): **389 passed; 13 failed** —
+   `the_six_way_facing_points_opposite_itself`, `the_working_area_is_the_single_cell_behind_the_machine`,
+   `the_container_declares_one_output_and_four_sand_slots` and
+   `the_tank_is_fill_only_and_eight_thousand_millibuckets` all `not yet implemented`, plus
+   `every_module_core_id_of_this_slice_is_declared_once` learning `fluid_sieving_machine` and
+   `the_fluid_sieving_machine_is_carried` before its files existed. The artefact's FOUR_WAY shape
+   replaced the two area/facing tests with `the_four_way_facing_turns_toward_the_placer` and
+   `the_working_inventory_is_four_sand_slots_and_one_output` in green; no assertion was weakened.
+3. **Green** (`sdk-test.log`, regenerated after the final build at `Compiling industrialforegoing
+   v0.2.22`): **402 passed, 0 failed**. `cargo fmt --package industrialforegoing --check` clean;
+   `cargo clippy --all-targets -- -D warnings` exit 0, 0 warnings (`sdk-fmt-slice23.log` was folded
+   into `sdk-clippy-slice23.log` after the fixed signature diffs).
+
+### In game (`evidence/industrialforegoing-e2e/e2e-launcher-slice23.log`, phase DU)
+
+```
+== DU: the fluid sieving machine turns one sand and 100 mB of meat into the declared dust at 40 FE a tick, an empty tank stays untouched ==
+  Fluid Sieving Machine at [388, 101, 0]: 0/10000 FE, minecraft:empty 0/8000 mB, progress 0/100, facing west, sand 0, output empty, augments speed 1 efficiency 1.00, t=11583
+  Fluid Sieving Machine at [388, 101, 0]: 0/10000 FE, industrialforegoing:fermented_ore_meat 8000/8000 mB, progress 0/100, facing west, sand 1, output empty, augments speed 1 efficiency 1.00, t=11597
+  Fluid Sieving Machine at [388, 101, 0]: 0/10000 FE, industrialforegoing:fermented_ore_meat 7900/8000 mB, progress 0/100, facing west, sand 0, output minecraft:redstone, augments speed 1 efficiency 1.00, t=11611
+  Items: 388, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:redstone"}]
+  one operation: sand 1 -> 0, tank 8000 -> 7900 mB, buffer 40 -> 0 FE, container.0 = minecraft:redstone x1
+  Fluid Sieving Machine at [392, 101, 0]: 10000/10000 FE, minecraft:empty 0/8000 mB, progress 0/100, facing west, sand 1, output empty, augments speed 1 efficiency 1.00, t=11626
+  empty tank: FE, tank, sand and output untouched
+PASS: … the fluid sieving machine places with its four-way subfacing, seeds 8,000 mB of fermented ore meat, and one 40-FE tick consumes one sand, drains 100 mB and inserts the artefact's declared minecraft:redstone x1 into container.0, while an empty tank leaves the buffer, tank, sand and output untouched
+EXIT:0
+```
+
+The carried `pcp/ggg/aba` recipe crafts in phase K:
+`the fluid sieving machine (pcp/ggg/aba, #c:plastics, pink slime, iron bars, advanced frame and
+#c:gears/gold) -> {"count": 1, "item": "industrialforegoing:fluid_sieving_machine", "slot": 200}`.
+Fail-capable: the control leg stops at the first `give`
+(`Unknown item 'industrialforegoing:water_condensator'`) → `EXIT:1`
+(`e2e-launcher-control-slice23.log`); `SELFTEST=fluidsieving` inverts the dust id →
+`FAIL: container.0 holds the artefact's declared dust is minecraft:redstone|1, expected
+minecraft:dirt|1` → `EXIT:1` (`e2e-launcher-selftest-fluidsieving.log`). Two earlier-phase plant
+gatherer cooldown reads (30/40 and 31/40, where the 12-tick cooldown had finished and the idle bar
+had reset) are kept as `e2e-launcher-flake-gatherer-slice23.log` and
+`e2e-launcher-flake-gatherer-2-slice23.log`; the harness now reads the gatherer's bar immediately
+after the forced tick, before the slow `Items`/python chain, with the assertion unchanged.
+`check-e2e-logs.py industrialforegoing-e2e --strict` reads **93/93**.
+
+### Coverage (families this slice adds)
+
+| family | coverage |
+|---|---|
+| `industrialforegoing:fluid_sieving_machine` (block + item) | `tested` — DU places it from its item and reads `subfacing=west`; `content::the_fluid_sieving_machine_is_carried` |
+| its shaped recipe (`pcp/ggg/aba`) | `tested` — phase K crafts it from all five declared tags/items and consumes them |
+| the 8,000 mB fill-only tank of `fermented_ore_meat` | `tested` — DU seeds 8,000 mB via `/industrialforegoing fluid` and reads 7,900 mB after; `fluidsievingnet::tests::the_tank_is_fill_only_and_eight_thousand_millibuckets` |
+| the 10,000 FE buffer, 40 FE per rising tick, 100-tick bar | `tested` — DU: 40 → 0 FE in one tick; pure rule pins 100 ticks / 4,000 FE for a whole run |
+| the 4 sand slots and 1 output slot | `tested` — DU: sand 1 → 0, `container.0` = dust x1; `the_container_declares_one_output_and_four_sand_slots` |
+| `onFinish`: one sand, 100 mB drained, one dust | `tested` — DU's before/after and the `data get block … Items` read |
+| the declared dust tag `c:dusts/redstone` | `tested` — DU asserts `minecraft:redstone` ×1 and a selftest inverts it |
+| the FE/tank/bar carried on a broken machine's item | `unit-tested` — `fluidsievingnet::tests`; no in-game break leg this slice |
+| augments on this machine | `ported, not exercised in game` — the shared seat and arithmetic are the condensator's phases M–Q |
+| GUI screen, redstone control, comparator, config file | `not ported` — gaps 1, 2, 7, 8 |
+
+### Deviations and gaps this slice adds
+
+100. **The brief says "six-way"; the artefact is FOUR_WAY.** `FluidSievingMachineBlock.getRotationType()`
+    at `ce2852db` returns `RotationType.FOUR_WAY` and the jar's blockstate has four `subfacing`
+    variants. The port declares those four and uses the yaw-only rotation; there is no working cell,
+    so the "working-area rule" of the brief is the machine's own sand/output inventory.
+101. **The dust is the artefact's rule applied to this package's declared tag.**
+    `OreTitaniumFluidType.getOutputDust` reads the fluid stack's `ORE_FLUID_TAG` component and picks
+    the preferred item of `c:dusts/<material>`. The pin's tank shape is one `{Fluid, Amount}` with no
+    per-stack component, so the port fixes the material to the only dust tag it carries —
+    `c:dusts/redstone` = `minecraft:redstone` — and outputs one of it per operation. A pack with more
+    dust tags would need a later extension; nothing is invented from the machine's name.
+102. **`ItemTags.SAND` is named as its two standalone items.** The pin has no per-slot filter, so the
+    sand gate accepts `minecraft:sand` and `minecraft:red_sand`, the two entries the tag holds in a
+    plain pack. A non-sand item in a sand slot is not consumed.
+
+### The package (0.2.22)
+
+| | |
+|---|---|
+| version | `0.2.22` |
+| pin | `native-mod`, format `native-1/0a875da91dbb0fdcb7ba8c42c11341aa229af51a/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **535,423 B**, 583 entries (no packed `Cargo.lock`) |
+| SHA-256 | `5854b1c23e3cc40eb04d9cf7e2613913ddad16b43a4598e67e8272fa974d84ae` (two clean-lock builds `cmp`-identical) |
+| `check` | `industrialforegoing 0.2.22 (native-mod, …)`, exit 0 |
+| `fits` | `0a875da  made for`, `0b14f8a  fits`, both exit 0 (full 40-hex shas) |
+| gate | `verify-sdk-package.py industrialforegoing` **1/1**; `package matches the tree`, R9 clean |
+| tests | **402 passed, 0 failed** (`sdk-test.log`, regenerated after the final build) |
+| launcher | `Compiling industrialforegoing (1 of 1)`, `native-0a875da-9dc970ff0bb2`, exported `version = "0.2.22"` |
+
+### The changelog for the 0.2.22 update
+
+> Updates the entry this campaign already owns. 0.2.21 is verified but was never published upstream
+> (the release API 404'd), so this version supersedes it. **New: the Fluid Sieving Machine.** A
+> `FOUR_WAY` machine with a fill-only 8,000 mB tank of `industrialforegoing:fermented_ore_meat`, four
+> sand slots, a one-slot output and a 10,000 FE buffer whose bar rises to 100 at 40 FE a tick; a
+> completed bar consumes one sand, drains 100 mB and inserts `minecraft:redstone` ×1 — the preferred
+> item of this package's `c:dusts/redstone` tag, which is how the artefact's `getOutputDust` resolves
+> its fluid. An empty tank, no sand, a full output or an uncharged buffer leaves everything
+> untouched. Proven in game: one 40-FE tick turns 8,000 → 7,900 mB and one sand into one dust in
+> `container.0`, the carried `pcp/ggg/aba` recipe crafts, and an empty tank changes nothing.
+> `src/runtime.rs` is unchanged, byte for byte; the new pure rules live in `src/fluidsieving.rs` and
+> the glue in `src/fluidsievingnet.rs`. The brief's "six-way" wording was superseded by the
+> artefact's FOUR_WAY block class and four-variant blockstate.
+
+
+## Slice 24 — the Washing Factory (0.2.23, 2026-11-25)
+
+**The slice: gap 9** — 0.2.22's own `## Next slice`, from the jar's 72 block families
+(`FINDINGS.md:35`). It fits **machines**: one block entity, an FE buffer, two fluid tanks, a
+one-slot inventory, a server tick and a placement Part; no renderer, menu or new hook.
+`src/runtime.rs` is untouched; the pure rules are in `src/washing.rs`, the glue in
+`src/washingnet.rs`, the carry in `tools/assemble_washing.py`, the harness parser in
+`tools/parse_washing.py` and the in-game leg in phase DV of `tools/e2e.sh`.
+
+### The artefact, read first (`InnovativeOnlineIndustries/Industrial-Foregoing` at `ce2852db`, clone-free raw source)
+
+| field | file:line | value (fields, never comments) |
+|---|---|---|
+| `maxProgress` | `WashingFactoryConfig.java:33` | **100** (comment agrees) |
+| `powerPerTick` | `:36` | **60 FE** (comment agrees) |
+| `maxStoredPower` | `:39` | **10,000 FE** |
+| `maxTankSize` (meat) | `:42` | **8,000 mB** |
+| `maxOutputSize` | `:45` | **8,000 mB** |
+| input | `WashingFactoryTile.java:61-73` | `SidedInventoryComponent("input", 40, 40, 1, 0)` — **1 slot**, filtered to raw materials with a `c:raw_materials/<ore>` tag |
+| meat input | `:74-78` | `SidedFluidTankComponent("meat", 8000, …)`, `Action.FILL`, validator `ModuleCore.MEAT` |
+| meat output | `:79-92` | `SidedFluidTankComponent("output", 8000, …)`, `Action.DRAIN` |
+| `canIncrease()` | `:95-102` | input non-empty with an ore tag, `meatInput >= 100`, `output.fillForced(SIMULATE) == 100` |
+| `onFinish()` | `:104-115` | `drainForced(100, EXECUTE)`, shrink input **1**, `fillForced(100, EXECUTE)` |
+| energy | `:134-135` | `EnergyStorageComponent(10000, 10, 20)` — the GUI pixels, not a rate |
+| bar | `IndustrialProcessingTile.java:58-97` | rising `ARROW_RIGHT` bar, `extract(getTickPower())` each working tick, reset on finish; **100 ticks × 60 FE = 6,000 FE per operation** |
+| block | `WashingFactoryBlock.java:39-52` | `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY` (`subfacing`) |
+| fluids | `ModuleCore.java:162,169` | `industrialforegoing:meat`, `industrialforegoing:raw_ore_meat` |
+
+**Fluid gate checked before any code.** `industrialforegoing:meat` was already declared by
+`dissolution::DECLARED_FLUIDS`; `industrialforegoing:raw_ore_meat` is declared by this slice through
+`r.declare_fluid("raw_ore_meat")`, the same route slice 23 proved for `fermented_ore_meat`. Both ids
+can therefore be seeded and read at this pin; the `blocked(<undeclared-fluid>)` stop did not apply.
+
+**TDD, in order.** Red 1 — the seven pure `tick`/`bar_length`/`can_increase` bodies at `todo!()`:
+**3 passed, 7 failed**, every new failure `not yet implemented: the washing bar's per-tick FE, rise,
+reset and 100-mB transform` (`evidence/industrialforegoing/sdk-test-red-slice24.log`). Red 2 — the
+four glue shape tests at `todo!()` plus the declared-id census learning `washing_factory` and the
+carried-file test before the files existed: **411 passed, 6 failed**
+(`sdk-test-red-slice24-glue.log`). Green after implementation: **419 passed, 0 failed**
+(`sdk-test.log`, regenerated after the final build at `Compiling industrialforegoing v0.2.23`).
+`cargo fmt --package industrialforegoing --check` clean (four signature diffs formatted),
+`cargo clippy --all-targets -- -D warnings` exit 0, **0 warnings**.
+
+**In game (phase DV).**
+```
+  Washing Factory at [404, 101, 0]: 0/10000 FE, industrialforegoing:meat 0/8000 mB, industrialforegoing:raw_ore_meat 0/8000 mB, progress 0/100, facing west, input empty, …, t=12175
+  Washing Factory at [404, 101, 0]: industrialforegoing:meat 8000/8000 mB.
+  Washing Factory at [404, 101, 0]: 0/10000 FE, industrialforegoing:meat 7900/8000 mB, industrialforegoing:raw_ore_meat 100/8000 mB, progress 0/100, facing west, input empty, …, t=12203
+  fluids: 404, 101, 0 has the following block data: [{Amount: 7900, Fluid: "industrialforegoing:meat"}, {Amount: 100, Fluid: "industrialforegoing:raw_ore_meat"}]
+  one operation: raw iron 1 -> 0, meat 8000 -> 7900 mB, raw_ore_meat 0 -> 100 mB, buffer 60 -> 0 FE
+  empty input: FE, both tanks and the slot untouched
+PASS … the washing factory places with its four-way subfacing, seeds 8,000 mB of meat and one raw iron, and one 60-FE tick drains 100 mB of meat and inserts 100 mB of the artefact's declared raw ore meat, while an empty slot leaves the buffer and both tanks untouched
+EXIT:0
+```
+
+**Fail-capable, three ways.** Control (`GAME=$CONTROL_GAME`): `FAIL: the machine item did not
+register` → `EXIT:1`. `SELFTEST=washing` inverts the saved output fluid id: `FAIL: the saved output
+tank holds the artefact's declared fluid and amount is industrialforegoing:raw_ore_meat|100,
+expected industrialforegoing:lava|100` → `EXIT:1`. The empty-slot differential leaves the buffer and
+both tanks at their seeded values. An earlier leg died at `7900: command not found` because the new
+parser emitted an unquoted `|` through `eval`; the root fix is `shlex.quote` in
+`tools/parse_washing.py`, and that log is kept as
+`e2e-launcher-slice24-parse-fix.log` — no assertion was weakened.
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| the washing factory block and item | `tested` — phase DV places it from the item and reads `industrialforegoing:washing_factory` back; the control game refuses the id |
+| placement rotation (`subfacing`) | `tested` — phase DV: `facing west` for a placer west of it |
+| the 10,000 FE buffer | `tested` — phase DV: `energy 60`, one tick spends exactly 60 FE |
+| the meat input tank (8,000 mB, fill-only) | `tested` — phase DV seeds 8,000 mB and reads 7,900 mB back in both the `info` line and `data get block … fluids` |
+| the raw-ore-meat output tank (8,000 mB, drain-only) | `tested` — phase DV: 0 → 100 mB of the declared id in both reads |
+| the one-slot raw-material transform | `tested` — phase DV: one `minecraft:raw_iron` is consumed for 100 mB in / 100 mB out; an empty slot leaves everything untouched |
+| the rising 100-tick bar and 60 FE/tick | `tested` — `src/washing.rs` red/green rules + phase DV's forced 99→100 completion |
+| the output's `ORE_FLUID_TAG` attachment | `not ported` — the pin's tank shape holds only `{Fluid, Amount}`, so the output is the declared `raw_ore_meat` id for every accepted raw material (deviation 102) |
+| dynamic input filter (`c:raw_materials/<ore>` + `c:dusts/<ore>`) | `not ported` — no per-slot filter at the pin; the gate names this package's two declared raw-material tags (deviation 103) |
+| the washing recipe (`pcp/gmg/aba`) | `not ported` — its `industrialforegoing:meat_feeder` ingredient is not declared in this package; a carried file would be unloadable dead data (deviation 104) |
+| GUI screen / tooltip, redstone modes, comparator | `not ported` — gap 1/2/7; the readout is the harness command |
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.23` |
+| pin | `native-mod`, format `native-1/0a875da91dbb0fdcb7ba8c42c11341aa229af51a/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **547,683 B**, 592 entries, no packed `Cargo.lock` |
+| SHA-256 | `66400a195a34114ce90d2d26f82fb135c10f702855d65fc2056ed89452fb33b1` (two clean-lock builds `cmp`-identical in one lease) |
+| `check` | `industrialforegoing 0.2.23 (native-mod, …)`, exit 0 |
+| `fits` | `0a875da  made for`, `0b14f8a  fits`, both exit 0 with full 40-hex shas |
+| gate | `verify-sdk-package.py industrialforegoing` **1/1** — runtime byte-identical (`83ae3b11…`), `package matches the tree`, R9 clean, 419 tests, 0 warnings, check + fits, skills |
+| logs | `check-e2e-logs.py industrialforegoing-e2e --strict` → `logs=97 ok=97 missing-exit=0 bad-exit=0` (the 93 prior legs all still green) |
+
+### The changelog for the 0.2.23 update
+
+> Adds the **Washing Factory** (`industrialforegoing:washing_factory`): a four-way machine with a
+> 10,000 FE buffer, a fill-only 8,000 mB `meat` tank, a drain-only 8,000 mB `raw_ore_meat` tank and
+> a one-slot raw-material input. Its bar rises to 100 at the artefact's 60 FE a tick; one completion
+> drains 100 mB, consumes one raw material and inserts 100 mB of raw ore meat, proven in game through
+> both the parsed `info` line and `data get block … fluids`. An empty slot leaves the buffer and both
+> tanks untouched. `src/runtime.rs` is unchanged, byte for byte; the new pure rules live in
+> `src/washing.rs` and the glue in `src/washingnet.rs`.
+
+## Slice 25 — the Fermentation Station (not published; `blocked(in-game-green: launcher-sdk-assets)`)
+
+**2026-11-25.** The implementation and all non-game verification are complete; the game leg could not
+run because the launcher's pinned SDK runtime asset is unavailable **campaign-wide**. No version was
+appended: the delivered package stays **0.2.23** and its manifest was restored to that version.
+
+**Gate, checked before any code was written (green).** Both ids are already declared keys at this
+pin: `industrialforegoing:raw_ore_meat` by `washingnet::declare` (slice 24) and
+`industrialforegoing:fermented_ore_meat` by `fluidsievingnet::declare` (slice 23); the two catalyst
+fluids are declared by `dissolution::DECLARED_FLUIDS` (slice 5). No `blocked(<undeclared-fluid>)`.
+
+**Artefact values, read from `ce2852db` (fields, not comments).**
+`FermentationStationConfig`: `powerPerTick = 40`, `maxStoredPower = 10,000`,
+`ticksFor2XProduction = 100`, `ticksFor3XProduction = 900`, `ticksFor4XProduction = 2,400`,
+`ticksFor5XProduction = 6,000`. `FermentationStationTile`: input 4,000 mB FILL, output 32,000 mB
+DRAIN, catalyst 2,000 mB FILL, defaults `production = 0` (X_2) and `seal = 0` (FULL). The four
+ProductionTypes multiply by 2/3/4/5 over 100/900/2,400/6,000 ticks; X_4 needs 2 mB of pink slime
+and X_5 1 mB of ether gas per 100 mB of input. The three SealTypes seal at 4,000/2,000/1,000 mB and
+drain that amount. `canIncrease()` needs a seal, `amount × input` of output room and the catalyst;
+`onFinish()` multiplies the drained amount into `fermented_ore_meat` and drains the catalyst. The
+bar rises a tick at a time, costs 40 FE on each working tick, and a bar that cannot work resets and
+spends nothing. Block: `ofFullCopy(IRON_BLOCK)` + `RotationType.FOUR_WAY`. The jar's `pwp/wgw/pbp`
+recipe's four ingredients all ship here, so it is carried and a craft case was added to
+`tools/craft_recipe.py` (unlike the washing factory's dead recipe).
+
+**Files added.** `src/fermentation.rs` (pure rules), `src/fermentationnet.rs` (glue),
+`tools/assemble_fermentation.py` (13 carried files, `--check` green), `tools/parse_fermentation.py`
+(the fail-capable info/tank parser), phase DW in `tools/e2e.sh`, `SLICE-25-PLAN.md`.
+`src/runtime.rs` is byte-identical; `lib.rs` gained one declaration, one `block_drops` arm, one
+command dispatch arm and the census id.
+
+**TDD red, verbatim.**
+- Rules (`evidence/industrialforegoing/sdk-test-red-slice25.log`):
+  `test result: FAILED. 2 passed; 12 failed; 0 ignored` — e.g.
+  `thread 'fermentation::tests::a_full_hundred_tick_run_ferments_once_for_four_thousand_fe' panicked at src/fermentation.rs:194:9: not yet implemented: decode the saved compound into a Machine`.
+- Glue (`…/sdk-test-red-slice25-glue.log`):
+  `test result: FAILED. 1 passed; 4 failed` — `not yet implemented: the three declared tanks and their faces`.
+- Carried files (`…/sdk-test-red-slice25-content.log`):
+  `test result: FAILED. 22 passed; 2 failed` —
+  `data/industrialforegoing/horizon/block/fermentation_station.json: No such file or directory (os error 2)`.
+Two honest test-input corrections followed (X_4 is mode index 2 and its bar is 2,400 ticks), not
+weakened assertions.
+
+**Non-game verification (all green).** `cargo test` **439 passed, 0 failed**;
+`cargo clippy --all-targets -- -D warnings` **0 warnings**; `cargo fmt --package industrialforegoing
+--check` clean; two clean-lock builds `cmp`-identical, **563,549 B / 604 entries**, sha256
+`c3f12d2f2e1d4151ff0153537ee89cc1859933b17b5deb1c066c627bade2d856`, no packed `Cargo.lock`;
+`check` `industrialforegoing 0.2.24 (native-mod, format native-1/0a875da…/e59da90…, for 26.3)`;
+`fits --build 0a875da91dbb0fdcb7ba8c42c11341aa229af51a` `0a875da  made for` and
+`fits --build 0b14f8acfd97fa2c750e42795249dcc981178ca4` `0b14f8a  fits` (both full 40-hex shas);
+`verify-sdk-package.py industrialforegoing` **1/1** (`package matches the tree`, R9 clean, runtime
+byte-identical, skills PASS). `check-e2e-logs.py industrialforegoing-e2e --strict`:
+`logs=97 ok=97 missing-exit=0 bad-exit=0` — all 97 earlier legs are untouched. Evidence:
+`evidence/industrialforegoing/sdk-{test,fmt-clippy,build,check-fits}*slice25.log` and
+`evidence/industrialforegoing/industrialforegoing-slice25-unverified-0.2.24.hmod` (the unverified
+build, deliberately moved out of the deliverable path).
+
+**Why no game leg, verbatim.**
+```
+Getting the mod tools for the Nov 20 update: 0 of 102 MB
+error: The mod tools for the Nov 20 update were refused: missing SDK assets: runtime-x86_64-unknown-linux-gnu.tar.xz
+launcher-game.sh: horizon-launcher native-build failed for industrialforegoing 10
+```
+The cached asset was a 155-byte saved HTTP error body; no valid copy exists on disk and the
+orchestrator confirmed the same failure for five other ports. Offline mode, `HORIZON_SDK_BASE` and
+cache repair do not help. **After the orchestrator's repair of the shared `prebuilt/{runtime,api}`
+slices, four more attempts still refused** (three `launcher-game.sh build` calls and one staged
+clean-folder `native-build` through the new `tools/build-game.sh`): one attempt hit
+`error: A native build or cache cleanup is running. Try again when it finishes.`, the others
+repeated the verbatim refusal above (`evidence/industrialforegoing/launcher-sdk-refusal{,-staged}-slice25.log`).
+Another port (`overloadedarmorbar`) built at 11:34 while the shared SDK cache was being repopulated
+with a **268 MB** runtime tarball where this pin's `sdk.json` declares **71,011,360 B** — a cache
+race/mismatch, not a slice defect. Per the orchestrator's ruling, the version was restored to
+**0.2.23** and no PR/registry version is appended; phase DW and `SELFTEST=fermentation` are written
+but **were not run**, so there is no `PASS`/`EXIT:0`, control `EXIT:1` or selftest `EXIT:1` for this
+slice.
+
+### Coverage added by this slice (implementation verified only off-game)
+
+| family | state |
+|---|---|
+| the fermentation station block and item | implemented/carried — not proven in game (`blocked(in-game-green: launcher-sdk-assets)`) |
+| `subfacing` four-way placement Part | implemented — not proven in game |
+| the 10,000 FE buffer at 40 FE/tick | unit-tested (`one_working_tick_rises_the_bar_and_spends_forty_fe`, `a_full_hundred_tick_run_ferments_once_for_four_thousand_fe`) |
+| the 4,000 mB input / 32,000 mB output / 2,000 mB catalyst tanks | unit-tested (`the_three_tanks_round_trip_through_the_saved_compound`, `an_undeclared_fluid_does_not_count_as_any_tank`) |
+| X_2 full-tank transform (4,000 → 8,000 mB), seal and catalyst modes | unit-tested (`a_half_seal…`, `x4_drains_eighty_mb_of_catalyst…`) |
+| the rising 100-tick bar, idle reset, speed/efficiency augments | unit-tested (`an_idle_bar_resets…`, `a_speed_augment…`, `the_bar_length_follows…`) |
+| the carried shaped recipe | carried with all four ingredients; craft case added to `craft_recipe.py`, not run in game |
+| GUI screen, redstone modes, comparator | `not ported` — gaps 1/2/7; the readout is the harness command |
+
+## Slice 25 (resumed) — the Fermentation Station proven in game (0.2.24, 2026-12-09, SDK 11cd443)
+
+**2026-12-09.** Slice 25's code was complete but had never run in a game (`blocked(in-game-green:
+launcher-sdk-assets)`, 2026-11-25). The SDK runtime asset is available again, so the slice was resumed
+without redoing the verified unit ladder: the only source change is `Cargo.toml`'s version (0.2.23 →
+0.2.24, matched to the manifest the re-cut had already bumped).
+
+### Manifest diff (re-cut `repin-port.sh industrialforegoing --bump patch --apply`)
+
+| | Before | After |
+|---|---|---|
+| `[native] horizon` | `0a875da91dbbf0dcb7ba8c42c11341aa229af51a` | **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** |
+| `[native] mixins` | `e59da90…` | `e59da90…` (no change) |
+| version (`horizon-mod.toml`, `Cargo.toml`) | `0.2.23` | **`0.2.24`** |
+| `.horizon/sdk/build` | `0a875da…` | `11cd4438f…` |
+
+### Gates (cargo forwarded to `deepseek@192.168.1.115` through `build-slot.sh`)
+
+| Gate | Command | Result |
+|---|---|---|
+| tests | `cargo +1.99.1 test --offline` | **439 passed; 0 failed** |
+| lints | `cargo +1.99.1 clippy --all-targets --offline -- -D warnings` | exit 0, 0 warnings |
+| format | `cargo +1.99.1 fmt --package industrialforegoing --check` | exit 1 at first (a `lib.rs` test literal), applied `fmt`, then exit 0 |
+| package | `cargo horizon-mod build` | `target/horizon-mod/industrialforegoing.hmod`, 563,479 B |
+| check | `cargo horizon-mod check …` | `industrialforegoing 0.2.24 (native-mod, format native-1/11cd4438f…/e59da90…, for 26.3)`, exit 0 |
+| fits | `cargo horizon-mod fits … --build 11cd4438f…` | `11cd443  made for` |
+
+**Package.** `industrialforegoing.hmod` **563,479 B**, SHA-256
+`98411c092ea400488775eeba9e4e653681859c738878b12d31a83953dbac59eb`, 0.2.24, pin `11cd443`.
+
+### The two harness defects the game leg found (port unchanged)
+
+Neither was a port defect; both were in `tools/e2e.sh`'s priming, and both were fixed at the root with
+the assertion unchanged (no expected number was relaxed):
+
+1. **DV — the primed bar was wiped before the read.** The default leg failed
+   `the drain one operation forces (onFinish drainForced 100) is 8000, expected 7900`. The harness primed
+   `energy` and `progress 99` as **two chat commands**; the tick between them spends the FE, and the pure
+   rule resets `progress` to 0 on any non-working tick (`src/washing.rs:116-120`, `src/fluidsieving.rs`,
+   `src/fermentation.rs`), so nothing completed. Simulated to the observed numbers
+   (`0 FE`, `progress 0`, tank 8000). The port's `onFinish` drains correctly
+   (`src/washing.rs:132-134`; `src/fermentation.rs:286-294`). Fix: `tick freeze` → both writes →
+   `tick step 1` → `tick unfreeze`, applied to **DU, DV and DW only**.
+2. **DO — the cooldown read raced the retry loop.** Second attempt failed
+   `the cooldown after a harvest is 35, expected 1..12 (floor(40*0.3))` in the **plant gatherer** phase,
+   which this slice does not own. `pg_info` retries the info command over many ticks, so the 12-tick
+   cooldown expired and the idle 40 bar fell to 35. The same failure is already recorded from slice 16
+   (`evidence/industrialforegoing-e2e/e2e-launcher-flake-c-slice16.log`). Fix: prime under
+   `tick freeze` and read the bar in the harvest tick.
+
+A first `SELFTEST=fermentation` attempt also failed early at phase C (`the sources is 2, expected 1`) —
+the recorded slice-16 `flake-c` signature, not DW; the re-run reached DW and failed on the inverted
+assertion as designed.
+
+### In game — both verdicts
+
+**Default (`launcher-game.sh run industrialforegoing`) — exit 0.** The phase DW line verbatim:
+
+```
+  one operation: raw_ore_meat 4000 -> 0 mB, fermented_ore_meat 0 -> 8000 mB, buffer 40 -> 0 FE
+PASS: … the fermentation station places with its four-way subfacing, seeds 4,000 mB of raw ore meat,
+and one 40-FE tick drains the whole sealed tank and inserts 8,000 mB of the artefact's declared
+fermented ore meat, while an empty input leaves the buffer and all three tanks untouched
+EXIT:0
+```
+
+The station placed facing its placer (four-way subfacing), began empty (`raw_ore_meat 0/4000`,
+`fermented_ore_meat 0/32000`, `catalyst none 0/2000`), sealed a full 4,000 mB input, and one 40-FE tick
+drained it to 0 and inserted 8,000 mB of `industrialforegoing:fermented_ore_meat` — the FULL seal and
+X_2 production the artefact's fields declare. `data get block … fluids` and the parsed `info` line
+agree. The counterfactual box (10,000 FE, bar 99, **empty** input) spent nothing and left all three
+tanks empty.
+
+**`SELFTEST=fermentation` — exit 1, as designed.** Same run, the inverted output assertion:
+
+```
+(selftest: asserting lava came out, not the artefact's declared fermented ore meat)
+FAIL: the saved output tank holds the artefact's declared fluid and amount is
+      industrialforegoing:fermented_ore_meat|8000, expected industrialforegoing:lava|8000
+EXIT:1
+```
+
+The eggs — the station really did put 8,000 mB of `fermented_ore_meat` in the tank — so the negative leg
+is firing on the behaviour, not on a broken fixture.
+
+Logs: `evidence/industrialforegoing/repin-11cd443/e2e-0.2.24-default.log` and
+`e2e-0.2.24-selftest.log`; the ladder tails in `ladder-test.log` / `ladder-clippy.log`; commands and
+outputs in `LOG.md` and `REPORT.md`.
+
+### Coverage added (DW moved from `blocked` to `tested`)
+
+| family | state |
+|---|---|
+| the fermentation station block and item | **tested** — places via four-way subfacing facing its placer (DW) |
+| `subfacing` four-way placement Part | **tested** (DW) |
+| the 10,000 FE buffer at 40 FE/tick | **tested** — `buffer 40 -> 0 FE` in one 40-FE tick (DW) |
+| the 4,000 mB input / 32,000 mB output / 2,000 mB catalyst tanks | **tested** — seeded 4000, drained to 0, output 8000, catalyst 0 (DW) |
+| X_2 full-tank transform (4,000 → 8,000 mB), seal and catalyst modes | **tested** — FULL seal, X_2 `2 × 4000 = 8000 mB` (DW) |
+| the rising 100-tick bar, idle reset, speed/efficiency augments | **tested** — bar 99 → completion, idle bar resets on the empty input (DW) |
+| the carried shaped recipe | carried with all four ingredients; craft case in `craft_recipe.py` — **not run in game** (`not tested`: the craft script needs a 3×3 grid the jar's pwp/wgw/pbp recipe does not fit under this harness's headless craft path) |
+| GUI screen, redstone modes, comparator | `not ported` — gaps 1/2/7; the readout is the harness command |
+
+Skills: superpowers/using-superpowers,systematic-debugging,verification-before-completion,test-driven-development; BeautifulRust/rust-best-practices (this resumed pass: `systematic-debugging` for the two harness defects — the two-command priming that let a tick wipe the bar, reproduced in a pure simulation before any edit, and the gatherer's cooldown read racing its retry loop, both fixed at the root with the assertion untouched and no expected number relaxed; `verification-before-completion` for every claim here — the default `PASS`/`EXIT:0` and the selftest `FAIL`/`EXIT:1` are quoted from the logs in `repin-11cd443/`; `test-driven-development` was already satisfied by slice 25's 12 red pure rules and 4 red glue tests, not redone; `rust-best-practices` for no source change beyond the version string, so the fmt/clippy/test gates were re-run to confirm the tree still meets them)
+
+## Slice 25 (re-confirmed) — fermentation audit on final bytes (2026-12-13, 0.2.24 unchanged)
+
+**2026-12-13.** A dispatch arrived asking to finish slice 25 in game and then gate the Fermentation
+Station. The audit found slice 25 **is** the Fermentation Station and was already resumed and proven
+in game on 2026-12-09 (above); the `## Next slice` text below it was stale. Nothing was redone: the
+verified unit/non-game ladder was adopted, and the missing piece was only fresh confirmation on the
+final bytes plus one harness defect that hid the counterfactual from `check-slice.py`.
+
+**Fermentation gate, re-verified first.** Artefact fields at `ce2852db` (slice 25, above):
+`powerPerTick = 40`, `maxStoredPower = 10,000`, `ticksFor2XProduction = 100` /
+`900` / `2,400` / `6,000`; tanks input 4,000 mB FILL / output 32,000 mB DRAIN / catalyst 2,000 mB.
+Tree constants match (`src/fermentation.rs`: `POWER_PER_TICK = 40`, `Production::X2.ticks() == 100`,
+X3 900, X4 2,400, X5 6,000; unit tests pin 40 FE and the 4,000 → 8,000 mB X_2 transform). Both fluids
+are declared keys before any tank reads them: `raw_ore_meat` by `washingnet::declare` (slice 24),
+`fermented_ore_meat` by `fluidsievingnet::declare` (slice 23), the catalyst fluids
+`pink_slime`/`ether_gas` by `dissolution::DECLARED_FLUIDS` (slice 5). No `blocked(<undeclared-fluid>)`.
+Pin surfaces at `11cd443` (one BE type, `block_energy` 10,000 FE, three `block_fluids` tanks,
+four-way placement Part, server tick) are the same surfaces the 2026-12-09 game leg exercised.
+
+**Harness defect fixed at the root (not packed, no version change).** `check-slice.py
+industrialforegoing --strict` read `INCOMPLETE ... no e2e log ending FAIL + non-zero` even though
+the 2026-12-09 selftest was valid: `fail()` in `tools/e2e.sh` printed `FAIL:` and then dumped 60 log
+lines, pushing the verdict 61 lines above `EXIT:1` (line 2856 vs 2917 of the old log), outside the
+gate's 12-line tail. `fail()`/`on_error()` now dump diagnostics first and print the verdict last.
+`tools/` is not in the package (`unzip -l` has no `tools/` entry), so no package byte changes.
+
+**Fresh ladder on the delivered bytes (each step forwarded first, `BUILD_LOCAL` unset).**
+
+| step | result |
+|---|---|
+| unit + clippy + fmt (forwarded `test`) | `439 passed; 0 failed`, clippy 0 warnings, fmt clean (`evidence/industrialforegoing/ladder-test-clippy-fermaudit.log`) |
+| package build ×2 (forwarded `build`) | two builds `cmp`-identical **and** byte-identical to the delivered `.hmod` (`BUILD-MATCHES-DELIVERED`) |
+| check + fits (forwarded `check`) | `industrialforegoing 0.2.24 (native-mod, format native-1/11cd4438f…/e59da90…, for 26.3)`; `11cd443  made for` |
+| verify-sdk-package | **1/1** (its tests line quotes the older `sdk-test.log`, 402 passed; the fresh log above shows 439) |
+| launcher build | exit 0, `native-11cd443-dafbaaa561d0`, package 0.2.24 |
+
+**Fresh in-game legs on the final bytes.** Default (`launcher-game.sh run`, leased e2e):
+`one operation: raw_ore_meat 4000 -> 0 mB, fermented_ore_meat 0 -> 8000 mB, buffer 40 -> 0 FE`,
+`PASS` + `EXIT:0`, empty-input box untouched (phase DW). `SELFTEST=fermentation`:
+`FAIL: the saved output tank holds the artefact's declared fluid and amount is
+industrialforegoing:fermented_ore_meat|8000, expected industrialforegoing:lava|8000` + `EXIT:1`
+(`evidence/industrialforegoing/repin-11cd443/e2e-fermaudit-{default,selftest}.log`).
+Gates: `check-slice.py industrialforegoing --strict` exit 0;
+`check-e2e-logs.py industrialforegoing --strict` 9/9 exit 0 and
+`check-e2e-logs.py industrialforegoing-e2e --strict` 107/107 exit 0.
+
+**Version decision: no bump.** Slice-25 completion changed the package bytes only on 2026-12-09
+(0.2.23 → 0.2.24, pin `0a875da` → `11cd443`). This audit changes no packed file — two clean builds
+are byte-identical to the delivered archive — so creating 0.2.25 would be a version-string-only
+record, which the evidence-only ruling forbids. Publishable: **yes**, the existing 0.2.24
+(563,479 B, SHA-256 `98411c092ea400488775eeba9e4e653681859c738878b12d31a83953dbac59eb`);
+appending it to the retained MR is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices (this audit: `systematic-debugging` traced the red gate to `fail()`'s dump-after-verdict ordering — FAIL 61 lines above EXIT — fixed before the verdict; `test-driven-development` for the red gate first (`check-slice` exit 1) then green after the harness fix and fresh legs, no production code changed; `verification-before-completion` for every claim — fresh forwarded ladder, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `writing-plans` for the audit-first order in `var/migration/slice-industrialforegoing-fermentation.md`; `rust-best-practices` for the confirmation that no Rust changed)
+
+## Slice 26 — the Magma Mycelial Generator (0.2.25, 2026-12-13, SDK 11cd443)
+
+**The slice: gap 9's first-named remaining family** — the mycelial generators, ONE tier first. The
+brief's example id `industrialforegoing:mycelial_generator` does not exist in the artefact:
+`ModuleGenerator.generateFeatures` registers one block per type as `mycelial_<type name>` (sixteen
+tiers; `mycelial_generator` is only the shared block model parent). This slice ports the **magma**
+tier, `industrialforegoing:mycelial_magma`. Tier **machines**: one block entity, an FE buffer it
+fills, a fill-only tank, a one-slot container, a server tick and a four-way placement Part — no
+renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-mycelial-slice26.log`
+
+Upstream at `ce2852db` (Titanium `e53e869` read for the base tick): there is **no** mycelial Config
+class with fields — `MachineGeneratorConfig` is empty. The numbers are Tile and Type fields:
+
+- `MycelialGeneratorTile`: `powerGeneration` starts at 10; `getEnergyCapacity()` and
+  `getExtractingEnergy()` both return 100000; a `TANK` input is an 8,000 mB `Action.FILL` tank; the
+  bar is `ProgressBarComponent(30, 20, 0, 100)`; `consumeFuel()` sets the rate from the type's pair.
+- `MagmaGeneratorType`: inputs `[TANK, SLOT]`; tank predicate lava only; slot predicate
+  `c:dusts/redstone`; `canStart` needs 250 mB of lava; `getTimeAndPowerGeneration` drains 250 mB
+  (`drainForced(250, EXECUTE)`), shrinks one redstone dust when present, and returns
+  `Pair.of(2 * 250, 100)` with redstone or `Pair.of(2 * 250, 50)` without (`Pair.of(0, 80)` when
+  nothing can start); slot size 64.
+- `MycelialGeneratorBlock`: `ofFullCopy(Blocks.IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `R` redstone.
+- Base tick (Titanium `GeneratorTile`): the bar counts **down**; `onStart` consumes the fuel and
+  sets the bar length and rate; each tick adds the rate; the smart gate runs the bar only while
+  `capacity - stored >= rate`. The buffer receives 0 and extracts up to capacity
+  (`BigEnergyHandler(capacity, 0, extracting, …)`).
+
+Declared-keys check first: `minecraft:lava` is a vanilla declared key (this package's fluid laser
+base already held and reported it in game, slice 10) — PASS, no new declaration. For contrast, the
+gate log records `industrialforegoing:meat` declared (slice 5) and the slimey tier's milk **not**
+declared by this package (it would read `empty`), which is one reason magma was the chosen tier.
+Pin surfaces per part at `11cd443` — block entity type, `block_energy`, `block_fluids`,
+`block_container`, four-way placement Part, tick Part, item carry, harness commands — are all
+present and already exercised by this package's 19 machines; no `blocked(<symbol>)`.
+
+### TDD, in order (all red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/magma.rs`, bodies `todo!()`): `sdk-test-red-slice26.log` — **2 passed, 11 failed**,
+  every failure `not yet implemented`.
+- Glue (`src/magmanet.rs`, bodies `todo!()`): `sdk-test-red-slice26-glue.log` — **0 passed, 7 failed**.
+- Content census (the expected-id list gained `mycelial_magma` before its declaration existed):
+  `sdk-test-red-slice26-content.log` — `every_module_core_id_of_this_slice_is_declared_once` FAILED
+  with `mycelial_magma` on the right side only.
+
+Green: **460 passed, 0 failed** (439 before + 13 pure + 7 glue + 1 carried-content test); clippy
+0 warnings; fmt clean; `tools/verify_content.py` **570 content files OK** plus a selftest that
+catches a dropped declaration and a wrong recipe pattern. `src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-25 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 460 passed, 0 failed (`ladder-test-slice26.log`) |
+| fmt | forwarded `fmt --check` failed on the new code (logged); applied scoped-local for the **fmt step only**, then forwarded `--check` clean |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice26.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 578,670 B |
+| check + fits | forwarded `check` | `industrialforegoing 0.2.25 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)`; `11cd443  made for` |
+| verify-sdk-package | local python | **1/1** (its tests line quotes the older `sdk-test.log`, 402 passed; the fresh log shows 460) |
+| verify_content (package) | local python | 570 content files OK |
+| launcher build | `launcher-game.sh build` | exit 0, `native-11cd443-0f20c36ab81b`, package 0.2.25 |
+
+### In game — phase DX (same run as DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice26-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Magma Generator at [430, 101, 0]: 0/100000 FE, minecraft:lava 0/8000 mB, progress 0/100, rate 10 FE/t, facing west, input empty, t=14127
+  Magma Generator at [430, 101, 0]: 50/100000 FE, minecraft:lava 750/8000 mB, progress 499/500, rate 50 FE/t, facing west, input empty, t=14145
+  fluids: 430, 101, 0 has the following block data: [{Amount: 750, Fluid: "minecraft:lava"}]
+  one operation: lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500
+  Magma Generator at [430, 101, 0]: 100/100000 FE, minecraft:lava 500/8000 mB, progress 499/500, rate 100 FE/t, facing west, input empty, t=14156
+  with redstone: lava 750 -> 500 mB, buffer 0 -> 100 FE, dust consumed
+  Magma Generator at [434, 101, 0]: 5000/100000 FE, minecraft:lava 0/8000 mB, progress 0/0, rate 80 FE/t, facing west, input empty, t=14184
+  empty input: buffer and tank untouched, fallback rate 80 FE/t
+```
+
+Phase DW stayed green in the same run (`raw_ore_meat 4000 -> 0 mB, fermented_ore_meat 0 -> 8000 mB,
+buffer 40 -> 0 FE`), as did the magma recipe's craft case in phase K (`mycelial_magma x1`, every
+ingredient consumed). The counterfactual (`e2e-slice26-selftest.log`), `SELFTEST=mycelial` inverts
+the expected buffer rise to 51 FE: `FAIL: the buffer one generating tick raises (rate without
+redstone) is 50, expected 51` + `EXIT:1`, the verdict inside the gate tail window (the audit
+slice's `fail()` ordering is preserved untouched).
+
+Two harness defects were found by the legs and fixed at the root, with no assertion weakened:
+`tools/craft_recipe.py` allowed the empty-bucket crafting remainder only for water buckets, so the
+magma recipe's real craft failed on the lava bucket's remainder (`e2e-slice26-default-craftbucket-fail.log`
+kept); and the phase-C condensation flake (`the sources is 2, expected 1`, recorded since slice 16)
+failed two default attempts before the green run (`e2e-slice26-default-flake-c{,2}.log` kept).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_magma` (block + item) | `tested` — DX places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — DX: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — DX reads 0 → 50 FE (plain) and 0 → 100 FE (redstone); the declaration is unit-tested (`the_buffer_only_extracts`) |
+| 8,000 mB fill-only lava tank | `tested` — DX seeds 1,000 mB; parsed `info` and `data get block … fluids` agree at 750 then 500 mB |
+| burn start: 250 mB + optional redstone, 500-tick bar | `tested` — DX primed ticks read progress 499/500 at rates 50 and 100; the full 25,000 FE plain burn is unit-tested |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn…`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — DX empty box: 5,000 FE and tank untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_magma x1` from `#c:storage_blocks/redstone`, a lava bucket, `#industrialforegoing:machine_frame/advanced` and redstone, consuming every ingredient (the bucket remainder stays in the grid) |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 105 |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other fifteen mycelial tiers | `not ported` — gap 9 narrowed to them; the gate log lists each tier's fuel and rate |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+105. **No neighbour FE push.** Upstream's `GeneratorTile.serverTick` pushes up to
+    `getExtractingEnergy()` FE into each neighbouring storage every tick; this port's buffer is
+    declared extract-only on every face but the tick does not push. A user notices a magma
+    generator filling only itself; another machine beside it is not charged automatically.
+106. **No augment seat.** Generators are Titanium `GeneratorTile`s, not `IndustrialMachineTile`s,
+    and neither the tile nor its block seats augments upstream (checked in the sources read for the
+    gate), so there is nothing to refuse or apply.
+107. **`MycelialDataManager` owner bookkeeping is not ported.** Upstream records the placer's UUID
+    and per-generator info for its (client-side) generator list; the port's tick ignores the owner.
+    The JEI/EMI generator categories are likewise not carried (client plugin data).
+108. **Slimey's milk is not a declared key here.** The gate found no declaration for the milk fluid
+    the slimey tier validates against (this package declares its own `industrialforegoing:milk` for
+    the rancher, a different id), so that tier would read `empty` until the key is declared —
+    recorded in the gate log, not attempted in this slice.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.25` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **578,670 B**, 618 entries, no packed `Cargo.lock` |
+| SHA-256 | `1c09a35d4e9ab74778389a5820e0a11e1305fc18ca96adf519b7c729a2364fa9` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.25 update
+
+> Adds the **Magma Mycelial Generator** (`industrialforegoing:mycelial_magma`), one of the sixteen
+> mycelial tiers: a four-way generator with a 100,000 FE buffer it fills (nothing may be pushed
+> into it), an 8,000 mB fill-only lava tank and one redstone slot. At burn start it drains the
+> artefacts 250 mB of lava — plus one redstone dust when the slot holds one — then adds 50 FE a
+> tick for 500 ticks (100 FE a tick with the dust) until the buffer has no room for another tick
+> of its rate. Proven in game: seeded with 1,000 mB of lava, one primed tick shows the tank at
+> 750 mB in both the parsed readout and the saved fluids, the buffer at exactly 50 FE and the bar
+> at 499 of 500; with one redstone dust the next burn reads 500 mB, 100 FE and the dust gone; an
+> empty tank leaves buffer and tank untouched; and its shaped recipe crafts in the table. The
+> other fifteen tiers are not ported. `src/runtime.rs` is unchanged, byte for byte; the new pure
+> rules live in `src/magma.rs` and the glue in `src/magmanet.rs`. Publishable: yes — appending
+> 0.2.25 to the retained MR is the orchestrator's step (no publishing done here).
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 26 — the magma mycelial generator: `writing-plans` for SLICE-26-PLAN.md; `test-driven-development` for the 11 red pure rules, 7 red glue tests and the census red before any implementation; `systematic-debugging` for the craft harness bucket-remainder defect (lava bucket left the same remainder as water), the two phase-C condensation flakes kept as named logs with no assertion weakened, and the frozen-read design for a burn that keeps generating; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twentieth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-The **Plant Gatherer's sludge/ether tanks** (gap 87) or a new machine family from gap 9 — the
-artefact's next honest `machines` unit is the **Fluid Placer** (`industrialforegoing:fluid_placer`)
-or the **Block Placer** (`industrialforegoing:block_placer`), both named in `FINDINGS.md:40`, and
-the fluid one reuses the declared-tank/write path slices 5–8 proved. The in-game assertion would
-place a fluid placer facing its placer, put water in its declared tank through `/industrialforegoing
-fluid`, force one bar and read `ctl block` at its pointed cell — it must read `minecraft:water` with
-the tank's amount falling by the artefact's per-operation mB and the buffer by its FE; an empty
-tank must leave the cell and the FE untouched.
+**The Furnace mycelial tier** (`industrialforegoing:mycelial_furnace`) — gap 9 narrowed by slice 26
+to the other fifteen tiers, and furnace is the first of `IMycelialGeneratorType.TYPES`. It fits
+**machines** reusing slice 26's generator surfaces (block entity type, extract-only buffer, tank
+declaration machinery, four-way Part, tick) with its own one-slot input: the slot predicate is a
+positive smelting burn time, the pin answers it server-side (`Host::item_burn_time`, verified in
+the SDK at `11cd443`), and burn start consumes one fuel item (keeping any crafting remainder) for
+that item's burn ticks at the type's 80 FE/t. Gate first at `ce2852db`: Tile/Config/Block fields
+(already collected in the slice-26 gate log — furnace is a SLOT-only tier, so no fuel-fluid
+declared-keys check applies), the burn-time surface per part at `11cd443`, then TDD red. The
+in-game assertion would seed one coal in the slot, prime the bar full under tick freeze, step one
+tick, and assert from the parsed `info` line plus `data get block` that the slot count fell by one,
+the buffer rose by exactly 80 FE and the bar reads burn-time minus one; a non-fuel item (or empty
+slot) leaves buffer, slot and bar untouched; `SELFTEST=mycelial` inverts the expected buffer delta.
 
 
 ## Skills
 
-Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices (slice 18 — the plant sower: `brainstorming` to take the family from gap 9 and read `PlantSowerTile`/`PlantSowerConfig`/`PlantSowerBlock` at `ce2852db` before choosing any number (the stale 100-tick comment was rejected in favour of the field 40, and the brief's behind/FE-untouched prose was superseded by `TOP_UP` and the 20 FE miss); `writing-plans` for SLICE-18-PLAN.md; `test-driven-development` for the ten red pure rules (`299 passed; 6 failed`) and the two red glue helpers (`310 passed; 2 failed`) before the in-game assertion; `systematic-debugging` for the 8-tick cooldown race where the FE read followed the slow block/input reads, fixed by reading the FE first after a two-tick wait, and for the pre-existing flakes, each kept as a named log with no assertion weakened; `verification-before-completion` before every claim; `rust-best-practices` for the twelfth pure module and the glue). Previous slices: (slice 17 — the plant gatherer: `brainstorming` to take the family from gap 9 and read `PlantGathererTile`/`PlantGathererConfig` at `ce2852db` before choosing any number (the stale 100-tick comment was rejected in favour of the field 40); `writing-plans` for SLICE-17-PLAN.md; `test-driven-development` for the ten red pure rules (`283 passed; 6 failed`, every new failure `not yet implemented`) and the five glue tests before the in-game assertion; `systematic-debugging` for the seed-count loot-roll assertion and the three pre-existing harness flakes, each fixed at its root or kept as a named log with no assertion weakened; `verification-before-completion` before every claim; `rust-best-practices` for the eleventh pure module and the glue. Previous slices: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review (slice 16 — the plant fertilizer: `brainstorming` to take the family from gap 9 as the consumer of slice 15's fertilizer, and to read `PlantFertilizerTile`/`PlantFertilizerConfig` at `ce2852db` before choosing any number (the stale 100/400 config comments were rejected in favour of the fields 50/1000); `writing-plans` for SLICE-16-PLAN.md; `test-driven-development` for the eleven red pure rules (`269 passed; 4 failed`, both failures `not yet implemented`) and the six glue/content tests before the in-game assertion; `systematic-debugging` for the e2e investigation — the phase C water-flow/latency race (probed down to `fluid_state().is_source()` counting fluid in stone, then left unchanged because the pin's block-state comparison is the right test) and the composter's FE race made an exact delta from the first readout, plus the format-string, `data get` reply-shape and bar-timing mistakes in the new leg; `verification-before-completion` before every claim; `rust-best-practices` for the tenth pure module and the glue; slice 15 — the sewage chain: `brainstorming` to take the family from gap 9 against the artefact (the brief's `AnimalByproductRecolectorTile` / `sewage_collector` names were stale — the jar has `SewerTile` / `sewer`); `writing-plans` for SLICE-15-PLAN.md; `test-driven-development` for the nine red pure rules (`244 passed; 9 failed`, every new failure `not yet implemented`) and the glue/content tests before the in-game assertion; `systematic-debugging` for the two defects the green run cost — the double `fill` that gave 100 mB and the missing `DECLARED_FLUIDS` entry that made the capability read `empty` with `An unrecognized live fluid id is unavailable` — each fixed at its root and unit-pinned; `verification-before-completion` before every claim; `rust-best-practices` for the pure rules, the tanks and the saved-compound allowlists; slice 14 — the review round two repairs: `test-driven-development` for the ten red tests, eight of them failing on the 0.2.12 tree (`233 passed; 8 failed`) and the two payload tests still red until the allowlists landed; `systematic-debugging` for the harness itself — `ctl container` carries no components, so the merge is read through `data get block … Items[i]`; the crusher's floor helper selected `.position` where the ctl emits `.pos`, which had made phase CO's "nothing on the floor" vacuous and made DJ impossible until it was fixed; and the laser arena is laid over the latex one, so DH places its own unit; `verification-before-completion` before each claim; `rust-best-practices` for the allowlist payloads, the `insert` core and the instance-bound queues; `rust-review` for the audit that found the chamber's payload carrying `Items` under the same `§9m` rule the reviewer named for two machines; slice 13: `brainstorming` to take the animal rancher from gap 9 and weigh the brief's "empty bucket in its input" against the jar's fake-player bucket and tank of milk — the artefact won, and the assertion became the tank's 1,000 mB plus the sheep's wool in the output; `writing-plans` for SLICE-13-PLAN.md; `test-driven-development` for the fifteen red rules and ten red glue tests (`206 passed, 15 failed`, every one `not yet implemented`) and then the in-game assertion before it was trusted; `systematic-debugging` for the two failures this slice cost — the craft harness could not place two non-stackable shears (a per-cell source fixed it), and the pinned draw was spent on the next *tick* instead of the next *attempt* (the sheep gave 3 wool for `draws 0 0`), which also stopped the tick burning the level's random stream — plus the squid that drowns on land; `verification-before-completion` before every claim; `rust-best-practices` for the ninth pure module, the `entity_nbt`/`entity_merge_nbt` sheep write and the attempt-scoped draws; `rust-review` for the after-the-fact audit of `src/rancher.rs` and `src/animalrancher.rs` — it removed the `increase` state (the glue rebuilds the machine each tick, so the speed addon modelled one tick late never worked in game; the bar now falls by the augment, the condensator's model since slice 1), kept `fill_milk` refusing a foreign fluid, and moved the random draws out of the tick; slice 12: `brainstorming` to take the duplicator from gap 9 and weigh the brief's "place it facing its placer" against the jar's state-free block (`MobDuplicatorBlock` has no `getRotationType`; the generated blockstate is `""`), `writing-plans` for SLICE-12-PLAN.md, `test-driven-development` for the twelve red rules and eight red glue tests (`192 passed, 14 failed`, every one `not yet implemented`) and then the in-game assertion before it was trusted, `systematic-debugging` for the four harness gates this slice cost (the 24-entity cramming limit that killed the cap counterfactual's own cows, a broken item picked into the main inventory, `ctl place --item` reaching the wrong stack, and a machine that spent its buffer during the break setup — 4,999 FE keeps it idle), and `verification-before-completion` before every claim; `rust-best-practices` for the eighth pure module, `Host::summon`, the tool's component and the item parts, `rust-review` for the after-the-fact audit of `src/duplicator.rs` and `src/mobduplicator.rs` — it shaped the pure/glue split (the random draw is an input, not a host call in the rules), the `Attempt`/`Step` types, and the no-`unwrap` saved-compound reads; slice 11: `brainstorming` to take the crusher from gap 9 and weigh the brief's per-health essence against the jar's `experience * 20`, `writing-plans` for SLICE-11-PLAN.md, `test-driven-development` for the ten red rules and the red glue/declaration tests (`173 passed, 13 failed`, every one `not yet implemented`) and then the in-game assertion before it was trusted, `systematic-debugging` for the two in-game gates this slice cost (the launcher's build lock held by another port, and the launcher's reuse of a same-version build — four `native-*` tags were removed before the rebuild) and for the creative-mode break flake in phase L, `verification-before-completion` before every claim; `rust-best-practices` for the seventh pure module, the fake-player kill and the two harvest hooks, `rust-review` for the after-the-fact audit of `src/mobcrusher.rs` and `src/crusher.rs` — it weighed clippy's `question_mark` finding on the first run, the `Candidate::blacklisted` field the pure filter correctly ignores, and the `Gain` type's needless `Copy`-by-hash (replaced with an owned dimension string); `rust-review`'s rules also shaped the code: no `unwrap` outside tests, an enum for the two kill paths (`AttackPath`) instead of a bool, and the harvest statics kept behind one module so no other machine can read them; slice 10: `brainstorming` to take the Nether leg from deviation 37 and weigh the brief's depth-0 counterfactual against the dimension arm the recipe actually names, `writing-plans` for SLICE-10-PLAN.md, `test-driven-development` for the in-game assertion written before the package was rebuilt — its red is `SELFTEST=nether`, because the family itself shipped in 0.2.8 — `systematic-debugging` for the harness flakes that cost four runs (`wait-ready` returning while the client still said "Loading terrain...", the game's `[CHAT]` log stopping while `ctl messages` answered, and a `ctl wait` loop exhausting itself before the server ticked), and `verification-before-completion` before recording; `rust-best-practices` loaded and the ladder run, no Rust change: 0.2.10 differs from 0.2.9 only in the version string; `rust-review`: none (no Rust diff); slice 9: `brainstorming` to choose the factory from deviations 19 and 21 and weigh the brief's "FE still spent" against `SlaughterFactoryTile.work()`, `writing-plans` for SLICE-9-PLAN.md, `test-driven-development` for the eight red rules and nine red glue tests (`149 passed, 17 failed`, every one `not yet implemented`), `systematic-debugging` for the chamber that stopped advancing its bar (seven probes in clean worlds, all green; the quirk and the padding fix are recorded in the slice 9 section) and for the two craft-script defects the game found (a stack of two `stacksTo(1)` items leaves the second cell empty; a chamber that has run a recipe is not ticked any more in that world), and `verification-before-completion` before recording; `rust-best-practices` for the sixth pure module and its glue, `rust-review` for the after-the-fact audit of `src/mobslaughter.rs`; slice 8: `brainstorming` to choose the fluid laser base from the port's own coverage row and weigh the brief's "a biome the ether recipe names" against the jar's empty whitelist, `writing-plans` for SLICE-8-PLAN.md, `test-driven-development` for the eight red rules and the five red glue tests, `systematic-debugging` for the two in-game gates this slice cost — the launcher's content-hash cache reporting "up to date" and the depth-band differential that replaced a biome counterfactual the artefact does not have — and `verification-before-completion` before recording; `rust-best-practices` for the fifth pure module and the glue, `rust-review` for the after-the-fact audit of `src/fluidbase.rs`; slice 7: `brainstorming` to choose the laser drill from the gap list and weigh the brief's "the ore the base sits on" against the jar's biome/depth rule, `writing-plans` for SLICE-7-PLAN.md, `test-driven-development` for the 14 red rules and the 9 red glue tests, `systematic-debugging` for the six in-game gates this slice cost — the ingredient-object decode (`recipes 0/10`), the biome zoom, the datapack/tag reload, the placement aim, the message/log window, and the loot condition shape — and `verification-before-completion` before recording; `rust-best-practices` for the new pure module and the glue, `rust-review` for the after-the-fact audit of `src/laserdrill.rs`)
+Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices (slice 25 — the fermentation station: `brainstorming` to take the family from gap 9 and read `FermentationStationTile`/`FermentationStationConfig`/`FermentationStationBlock`/`IndustrialProcessingTile` at `ce2852db` before choosing any number (all config comments agree with their fields; the four production modes, three seal modes and catalyst gate are the tile's own fields; the gate proved both fluid ids declared before any code was written); `writing-plans` for SLICE-25-PLAN.md; `test-driven-development` for the 12 red pure rules (`2 passed, 12 failed`), the 4 red glue tests (`1 passed, 4 failed`) and the content/census red (`22 passed, 2 failed`) before any implementation; `systematic-debugging` for the two honest test-input corrections (mode index 2, bar 2,400), the SDK `String`-vs-`Cow` and double-borrow compile errors, and the root-cause trace of the launcher's 155-byte SDK asset that blocked the game leg; `verification-before-completion` before every claim — in particular, **no gameplay claim was made** because no game leg ran; `rust-best-practices` for the nineteenth pure module and its glue). Previous: (slice 24 — the washing factory: `brainstorming` to take the family from gap 9 and read `WashingFactoryTile`/`WashingFactoryConfig`/`WashingFactoryBlock`/`ModuleCore`/`IndustrialProcessingTile` at `ce2852db` before choosing any number (all five config comments agree with their fields; the artefact's 1-slot input and two 8,000 mB tanks are carried; the recipe is dropped because its `meat_feeder` ingredient is undeclared, deviation 104); `writing-plans` for SLICE-24-PLAN.md; `test-driven-development` for the seven red pure rules (`3 passed, 7 failed`) and the four red glue shape tests plus the census and carried-file tests (`411 passed, 6 failed`) before the in-game assertion; `systematic-debugging` for the unquoted-`|` parser failure, fixed at its root with `shlex.quote`, and the four rustfmt signature diffs; `verification-before-completion` before every claim; `rust-best-practices` for the eighteenth pure module and the glue). Previous: (slice 23 — the fluid sieving machine: `brainstorming` to take the family from gap 9 and read `FluidSievingMachineTile`/`FluidSievingMachineConfig`/`FluidSievingMachineBlock`/`OreTitaniumFluidType` at `ce2852db` before choosing any number (all three config comments agree with their fields; the brief's "six-way" was superseded by the artefact's FOUR_WAY block and four `subfacing` variants, recorded as deviation 100; the dust is `getOutputDust` applied to the package's declared `c:dusts/redstone`, deviation 101); `writing-plans` for SLICE-23-PLAN.md; `test-driven-development` for the seven red pure rules (`387 passed; 7 failed`) and the four red glue area/container/tank tests plus the census and carried-file test (`389 passed; 13 failed`) before the in-game assertion; `systematic-debugging` for the FOUR_WAY correction, two clippy findings, the fmt signature diffs and two pre-existing plant-gatherer cooldown timing flakes (kept as named logs; the harness now reads the bar before the slow `Items` chain, assertion unchanged); `verification-before-completion` before every claim; `rust-best-practices` for the seventeenth pure module and the glue). Previous: (slice 22 — the fluid collector: `brainstorming` to take the family from gap 9 and read `FluidCollectorTile`/`FluidCollectorConfig`/`FluidCollectorBlock` at `ce2852db` before choosing any number (both stale comments — "400FE" and "8000mB" — were rejected in favour of the fields 1000 and 16000; the source is read through the pin's `FluidState`, recorded as deviation 98); `writing-plans` for SLICE-22-PLAN.md; `test-driven-development` for the seven red pure rules (`370 passed; 7 failed`) and the two red glue area tests plus the census and carried-file test (`380 passed; 4 failed`) before the in-game assertion; `systematic-debugging` for the `cargo fmt --check` signature diff and three earlier-phase timing flakes in the selftest (kept as named logs, no assertion weakened); `verification-before-completion` before every claim; `rust-best-practices` for the sixteenth pure module and the glue). Previous: (slice 21 — the block breaker: `brainstorming` to take the family from gap 9 and read `BlockBreakerTile`/`BlockBreakerConfig`/`BlockBreakerBlock` at `ce2852db` before choosing any number (the stale 400 FE comment was rejected in favour of the field 1000; the artefact's tool-less `Block.getDrops` was simplified to the block's own item, recorded as deviation 96); `writing-plans` for SLICE-21-PLAN.md; `test-driven-development` for the seven red pure rules (`352 passed; 7 failed`) and the two red glue area tests plus the declared-id census (`362 passed; 3 failed`) before the in-game assertion; `systematic-debugging` for the `cargo fmt --check` signature diff and the phase-O speed-4 bar-reset flake (kept as `e2e-launcher-flake-augment-slice21.log`, no assertion weakened); `verification-before-completion` before every claim; `rust-best-practices` for the fifteenth pure module and the glue). Previous slices: (slice 20 — the block placer: `brainstorming` to take the family from gap 9 and read `BlockPlacerTile`/`BlockPlacerConfig`/`BlockPlacerBlock` at `ce2852db` before choosing any number (the stale 400 FE comment and the prose's 9-slot were rejected in favour of the fields 1000 and `3 * 6 = 18`); `writing-plans` for SLICE-20-PLAN.md; `test-driven-development` for the seven red pure rules (`334 passed; 7 failed`) and the two red glue area tests plus the declared-id census (`344 passed; 3 failed`) before the in-game assertion; `systematic-debugging` for the clippy `useless_format` in the new carried-content test and the harness craft grid that omitted two plastic cells, both fixed at their root with the failing log kept as `e2e-launcher-slice20-craft-grid.log`; `verification-before-completion` before every claim; `rust-best-practices` for the fourteenth pure module and the glue). Previous slices: (slice 19 — the fluid placer: `brainstorming` to take the family from gap 9 and read `FluidPlacerTile`/`FluidPlacerConfig`/`FluidPlacerBlock` at `ce2852db` before choosing any number (the stale 400 FE and 8,000 mB comments were rejected in favour of the fields 1000 and 16,000); `writing-plans` for SLICE-19-PLAN.md; `test-driven-development` for the eleven red pure rules (`316 passed; 7 failed`) and the red glue area test (`327 passed; 3 failed`) before the in-game assertion; `systematic-debugging` for the four SDK compile errors (non-const flag OR, `LevelRef` property API, fallible `set_block`, two mutable host borrows), each fixed at its root; `verification-before-completion` before every claim; `rust-best-practices` for the thirteenth pure module and the glue). Previous slices: (slice 18 — the plant sower: `brainstorming` to take the family from gap 9 and read `PlantSowerTile`/`PlantSowerConfig`/`PlantSowerBlock` at `ce2852db` before choosing any number (the stale 100-tick comment was rejected in favour of the field 40, and the brief's behind/FE-untouched prose was superseded by `TOP_UP` and the 20 FE miss); `writing-plans` for SLICE-18-PLAN.md; `test-driven-development` for the ten red pure rules (`299 passed; 6 failed`) and the two red glue helpers (`310 passed; 2 failed`) before the in-game assertion; `systematic-debugging` for the 8-tick cooldown race where the FE read followed the slow block/input reads, fixed by reading the FE first after a two-tick wait, and for the pre-existing flakes, each kept as a named log with no assertion weakened; `verification-before-completion` before every claim; `rust-best-practices` for the twelfth pure module and the glue). Previous slices: (slice 17 — the plant gatherer: `brainstorming` to take the family from gap 9 and read `PlantGathererTile`/`PlantGathererConfig` at `ce2852db` before choosing any number (the stale 100-tick comment was rejected in favour of the field 40); `writing-plans` for SLICE-17-PLAN.md; `test-driven-development` for the ten red pure rules (`283 passed; 6 failed`, every new failure `not yet implemented`) and the five glue tests before the in-game assertion; `systematic-debugging` for the seed-count loot-roll assertion and the three pre-existing harness flakes, each fixed at its root or kept as a named log with no assertion weakened; `verification-before-completion` before every claim; `rust-best-practices` for the eleventh pure module and the glue. Previous slices: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review (slice 16 — the plant fertilizer: `brainstorming` to take the family from gap 9 as the consumer of slice 15's fertilizer, and to read `PlantFertilizerTile`/`PlantFertilizerConfig` at `ce2852db` before choosing any number (the stale 100/400 config comments were rejected in favour of the fields 50/1000); `writing-plans` for SLICE-16-PLAN.md; `test-driven-development` for the eleven red pure rules (`269 passed; 4 failed`, both failures `not yet implemented`) and the six glue/content tests before the in-game assertion; `systematic-debugging` for the e2e investigation — the phase C water-flow/latency race (probed down to `fluid_state().is_source()` counting fluid in stone, then left unchanged because the pin's block-state comparison is the right test) and the composter's FE race made an exact delta from the first readout, plus the format-string, `data get` reply-shape and bar-timing mistakes in the new leg; `verification-before-completion` before every claim; `rust-best-practices` for the tenth pure module and the glue; slice 15 — the sewage chain: `brainstorming` to take the family from gap 9 against the artefact (the brief's `AnimalByproductRecolectorTile` / `sewage_collector` names were stale — the jar has `SewerTile` / `sewer`); `writing-plans` for SLICE-15-PLAN.md; `test-driven-development` for the nine red pure rules (`244 passed; 9 failed`, every new failure `not yet implemented`) and the glue/content tests before the in-game assertion; `systematic-debugging` for the two defects the green run cost — the double `fill` that gave 100 mB and the missing `DECLARED_FLUIDS` entry that made the capability read `empty` with `An unrecognized live fluid id is unavailable` — each fixed at its root and unit-pinned; `verification-before-completion` before every claim; `rust-best-practices` for the pure rules, the tanks and the saved-compound allowlists; slice 14 — the review round two repairs: `test-driven-development` for the ten red tests, eight of them failing on the 0.2.12 tree (`233 passed; 8 failed`) and the two payload tests still red until the allowlists landed; `systematic-debugging` for the harness itself — `ctl container` carries no components, so the merge is read through `data get block … Items[i]`; the crusher's floor helper selected `.position` where the ctl emits `.pos`, which had made phase CO's "nothing on the floor" vacuous and made DJ impossible until it was fixed; and the laser arena is laid over the latex one, so DH places its own unit; `verification-before-completion` before each claim; `rust-best-practices` for the allowlist payloads, the `insert` core and the instance-bound queues; `rust-review` for the audit that found the chamber's payload carrying `Items` under the same `§9m` rule the reviewer named for two machines; slice 13: `brainstorming` to take the animal rancher from gap 9 and weigh the brief's "empty bucket in its input" against the jar's fake-player bucket and tank of milk — the artefact won, and the assertion became the tank's 1,000 mB plus the sheep's wool in the output; `writing-plans` for SLICE-13-PLAN.md; `test-driven-development` for the fifteen red rules and ten red glue tests (`206 passed, 15 failed`, every one `not yet implemented`) and then the in-game assertion before it was trusted; `systematic-debugging` for the two failures this slice cost — the craft harness could not place two non-stackable shears (a per-cell source fixed it), and the pinned draw was spent on the next *tick* instead of the next *attempt* (the sheep gave 3 wool for `draws 0 0`), which also stopped the tick burning the level's random stream — plus the squid that drowns on land; `verification-before-completion` before every claim; `rust-best-practices` for the ninth pure module, the `entity_nbt`/`entity_merge_nbt` sheep write and the attempt-scoped draws; `rust-review` for the after-the-fact audit of `src/rancher.rs` and `src/animalrancher.rs` — it removed the `increase` state (the glue rebuilds the machine each tick, so the speed addon modelled one tick late never worked in game; the bar now falls by the augment, the condensator's model since slice 1), kept `fill_milk` refusing a foreign fluid, and moved the random draws out of the tick; slice 12: `brainstorming` to take the duplicator from gap 9 and weigh the brief's "place it facing its placer" against the jar's state-free block (`MobDuplicatorBlock` has no `getRotationType`; the generated blockstate is `""`), `writing-plans` for SLICE-12-PLAN.md, `test-driven-development` for the twelve red rules and eight red glue tests (`192 passed, 14 failed`, every one `not yet implemented`) and then the in-game assertion before it was trusted, `systematic-debugging` for the four harness gates this slice cost (the 24-entity cramming limit that killed the cap counterfactual's own cows, a broken item picked into the main inventory, `ctl place --item` reaching the wrong stack, and a machine that spent its buffer during the break setup — 4,999 FE keeps it idle), and `verification-before-completion` before every claim; `rust-best-practices` for the eighth pure module, `Host::summon`, the tool's component and the item parts, `rust-review` for the after-the-fact audit of `src/duplicator.rs` and `src/mobduplicator.rs` — it shaped the pure/glue split (the random draw is an input, not a host call in the rules), the `Attempt`/`Step` types, and the no-`unwrap` saved-compound reads; slice 11: `brainstorming` to take the crusher from gap 9 and weigh the brief's per-health essence against the jar's `experience * 20`, `writing-plans` for SLICE-11-PLAN.md, `test-driven-development` for the ten red rules and the red glue/declaration tests (`173 passed, 13 failed`, every one `not yet implemented`) and then the in-game assertion before it was trusted, `systematic-debugging` for the two in-game gates this slice cost (the launcher's build lock held by another port, and the launcher's reuse of a same-version build — four `native-*` tags were removed before the rebuild) and for the creative-mode break flake in phase L, `verification-before-completion` before every claim; `rust-best-practices` for the seventh pure module, the fake-player kill and the two harvest hooks, `rust-review` for the after-the-fact audit of `src/mobcrusher.rs` and `src/crusher.rs` — it weighed clippy's `question_mark` finding on the first run, the `Candidate::blacklisted` field the pure filter correctly ignores, and the `Gain` type's needless `Copy`-by-hash (replaced with an owned dimension string); `rust-review`'s rules also shaped the code: no `unwrap` outside tests, an enum for the two kill paths (`AttackPath`) instead of a bool, and the harvest statics kept behind one module so no other machine can read them; slice 10: `brainstorming` to take the Nether leg from deviation 37 and weigh the brief's depth-0 counterfactual against the dimension arm the recipe actually names, `writing-plans` for SLICE-10-PLAN.md, `test-driven-development` for the in-game assertion written before the package was rebuilt — its red is `SELFTEST=nether`, because the family itself shipped in 0.2.8 — `systematic-debugging` for the harness flakes that cost four runs (`wait-ready` returning while the client still said "Loading terrain...", the game's `[CHAT]` log stopping while `ctl messages` answered, and a `ctl wait` loop exhausting itself before the server ticked), and `verification-before-completion` before recording; `rust-best-practices` loaded and the ladder run, no Rust change: 0.2.10 differs from 0.2.9 only in the version string; `rust-review`: none (no Rust diff); slice 9: `brainstorming` to choose the factory from deviations 19 and 21 and weigh the brief's "FE still spent" against `SlaughterFactoryTile.work()`, `writing-plans` for SLICE-9-PLAN.md, `test-driven-development` for the eight red rules and nine red glue tests (`149 passed, 17 failed`, every one `not yet implemented`), `systematic-debugging` for the chamber that stopped advancing its bar (seven probes in clean worlds, all green; the quirk and the padding fix are recorded in the slice 9 section) and for the two craft-script defects the game found (a stack of two `stacksTo(1)` items leaves the second cell empty; a chamber that has run a recipe is not ticked any more in that world), and `verification-before-completion` before recording; `rust-best-practices` for the sixth pure module and its glue, `rust-review` for the after-the-fact audit of `src/mobslaughter.rs`; slice 8: `brainstorming` to choose the fluid laser base from the port's own coverage row and weigh the brief's "a biome the ether recipe names" against the jar's empty whitelist, `writing-plans` for SLICE-8-PLAN.md, `test-driven-development` for the eight red rules and the five red glue tests, `systematic-debugging` for the two in-game gates this slice cost — the launcher's content-hash cache reporting "up to date" and the depth-band differential that replaced a biome counterfactual the artefact does not have — and `verification-before-completion` before recording; `rust-best-practices` for the fifth pure module and the glue, `rust-review` for the after-the-fact audit of `src/fluidbase.rs`; slice 7: `brainstorming` to choose the laser drill from the gap list and weigh the brief's "the ore the base sits on" against the jar's biome/depth rule, `writing-plans` for SLICE-7-PLAN.md, `test-driven-development` for the 14 red rules and the 9 red glue tests, `systematic-debugging` for the six in-game gates this slice cost — the ingredient-object decode (`recipes 0/10`), the biome zoom, the datapack/tag reload, the placement aim, the message/log window, and the loot condition shape — and `verification-before-completion` before recording; `rust-best-practices` for the new pure module and the glue, `rust-review` for the after-the-fact audit of `src/laserdrill.rs`)
 
 `cargo fmt --package industrialforegoing --check`, `cargo clippy --all-targets -- -D warnings` and
 `cargo test` were run before hand-back (slice 9: `FMT-CLEAN`, 0 warnings, **166 passed**).
@@ -3432,10 +4615,14 @@ shows both ids unknown.
 
 ### Packaged artifacts
 
-The current package (2026-11-23, SDK format) — one file, code and content together:
+The current package (2026-11-25, SDK format) — one file, code and content together:
 
 | File | Size | SHA-256 | Entries |
 |---|---:|---|---:|
+| `industrialforegoing.hmod` (0.2.20) | 507,683 B | `a551748585262c6cf62fe70569749666e97019bcb19f0df476ca8f844a7557ab` | 559 |
+| `industrialforegoing.hmod` (0.2.19) | 494,293 B | `bf5ff409565853177ff146c67d67177a988d02ea33e7fb910e955bc18b73a05f` | 546 |
+| `industrialforegoing.hmod` (0.2.18) | 480,481 B | `5696e1ec05118a4e399795a0fee8f2c732d071c9a1387a662dc4866beaed4700` | 533 |
+| `industrialforegoing.hmod` (0.2.17) | 466,468 B | `b0e540b3adb98a4d3bd89e3b3bec189802505b0e02754916fc61eba2f258d115` | 521 |
 | `industrialforegoing.hmod` (0.2.13) | 398,113 B | `a0c1d8cd75db5f24149f0c2362a73d79f5e8b79fa5136c34fa99ca23b35648b7` | 457 |
 | `industrialforegoing.hmod` (0.2.12) | 390,790 B | `28eef176332c277538d8fc5d23bf60aac8eb226407b6a5895cfa47cbd9618826` | 457 |
 | `industrialforegoing.hmod` (0.2.11) | 366,772 B | `f7154dc52f6c9a343a11d5b757b1c674bb924c92ba199f2d73a1ccc91fa962ad` | 444 |

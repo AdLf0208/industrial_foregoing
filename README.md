@@ -74,6 +74,29 @@ the full bar. The 9-slot GUI filter, the sludge/ether tanks and the `SpecialPlan
 not in this slice. Its shaped recipe (`PBP/LML/GRG`) is carried from the jar and names
 `#c:plastics`, `#c:gears/iron`, `machine_frame/pity`, a flower pot, two pistons and redstone.
 
+## The Fluid Placer (0.2.18)
+
+The **Fluid Placer** (`industrialforegoing:fluid_placer`) writes one bucket of fluid into the cell
+opposite its six-way `facing`. Its artefact's 100-tick bar, 10,000 FE buffer and externally
+fill-only 16,000 mB tank spend **1,000 FE and 1,000 mB** per operation, resting `floor(100 × 1) =
+100` ticks; a waterloggable target is waterlogged instead. An empty tank, a source-fluid cell or an
+uncharged buffer writes nothing and spends nothing. The two config comments that said 400 FE and
+8,000 mB are stale — the fields (1,000 and 16,000) are the behaviour. Its shaped recipe
+(`PBP/BMB/SRS`) is carried from the jar and names `#c:plastics`, water buckets, `machine_frame/pity`,
+redstone and `#c:gears/iron`.
+
+## The Block Placer (0.2.19)
+
+The **Block Placer** (`industrialforegoing:block_placer`) is the fluid placer's sibling: a
+six-way machine with an **18-slot input container**, a 10,000 FE buffer and a 100-tick bar. Its
+artefact's `RangeType.BEHIND` places the first block item in the input into the single cell
+opposite its `facing`, consuming one, for exactly **1,000 FE** and a `floor(100 × 1) = 100`-tick
+rest. An empty input, an occupied cell or an uncharged buffer writes nothing and spends nothing.
+The stale "400FE" comment is rejected in favour of the 1,000 field (as in slices 16–19); the
+Next-slice prose's "9-slot" is rejected in favour of the tile's `3 * 6 = 18`. Its shaped recipe
+(`PDP/DMD/PRP`) is carried from the jar and names `#c:plastics`, **droppers**, `machine_frame/pity`
+and redstone.
+
 ## Layout
 
 ```
@@ -99,6 +122,7 @@ tools/verify_content.py            the cross-reference of the carried content (-
 tools/craft_recipe.py              crafts every shaped recipe in game (the tags, the frame, the gears)
 tools/recolor.py                   crafts the 16 lens recolours in the player's 2x2, counts before/after
 tools/parse_chamber.py             parses a chamber `info` line into shell variables
+tools/parse_blockplacer.py         parses a block placer `info` line into shell variables
 tools/e2e.sh                       the in-game scenario (needs a launcher-built game; see notes.md)
 ```
 

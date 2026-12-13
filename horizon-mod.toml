@@ -1,6 +1,6 @@
 id = "industrialforegoing"
 name = "Industrial Foregoing"
-version = "0.2.17"
+version = "0.2.25"
 description = """A port of Industrial Foregoing for Horizon: the Water Condensator, a machine that condenses water out
 of the water source blocks beside it, for Forge Energy. Its 10,000 FE buffer feeds a 16,000 mB drain-only
 water tank through a bar that counts down each tick: two or more sources beside it give 100 mB a source for
@@ -45,8 +45,26 @@ still grow (25 when it is finished). The Plant Gatherer ships beside it: a 10,00
 for 400 FE an operation (a 12-tick cooldown) and placing the crop's own drops in the output. The
 Plant Sower ships beside it: a 9-slot input, a 10,000 FE buffer and a 40-tick bar that plants a seed
 in the cell two blocks above it on the farmland one above, for 1,000 FE and an 8-tick cooldown; a
-powered miss still spends 20 FE while an empty buffer spends nothing. The rest of the mod (the
-generators, conveyors and the other machines) is not ported yet."""
+powered miss still spends 20 FE while an empty buffer spends nothing. The
+Fluid Placer ships beside it: a six-way machine with a fill-only 16,000 mB tank, a 10,000 FE buffer
+and a 100-tick bar that writes one bucket of its fluid into the cell opposite its facing for exactly
+1,000 FE and 1,000 mB (waterlogging a waterloggable target), while an empty tank or a source cell
+spends nothing. The Block Placer ships beside it: a six-way machine with an 18-slot input container,
+a 10,000 FE buffer and a 100-tick bar that places the first block item into the cell opposite its
+facing for exactly 1,000 FE, consuming one, while an empty input, an occupied cell or an uncharged
+buffer spends nothing. The Block Breaker ships beside it: a six-way machine with an 18-slot output
+container, a 10,000 FE buffer and a 100-tick bar that breaks the block in the cell opposite its
+facing into that container for exactly 1,000 FE, while an empty cell or an uncharged buffer spends
+nothing. The Fluid Collector ships beside them: a six-way machine with a drain-only 16,000 mB tank,
+a 10,000 FE buffer and a 100-tick bar that clears the source-fluid cell opposite its facing and
+forces one bucket of that fluid into its tank for exactly 1,000 FE, while a cell without a source, a
+full tank or an uncharged buffer spends nothing. The Fluid Sieving Machine ships beside it: a
+six-way machine with a fill-only 8,000 mB tank of `industrialforegoing:fermented_ore_meat`, four sand
+slots, a one-slot output and a 10,000 FE buffer whose bar **rises** to 100 at 40 FE a tick; a finished
+bar consumes one sand, drains 100 mB and inserts the dust the artefact declares from its fluid's tag
+(here the package's `c:dusts/redstone` → one `minecraft:redstone`). An empty tank, no sand, a full
+output or an uncharged buffer leaves everything untouched. The rest of the mod (the generators,
+conveyors and the other machines) is not ported yet."""
 authors = ["Buuz135", "AdLf0208"]
 # A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside the
 # content this one also carries (assets/industrialforegoing, data/industrialforegoing). The id is the
@@ -61,5 +79,5 @@ capabilities = ["registries"]
 
 [native]
 game = "26.3"
-horizon = "0a875da91dbb0fdcb7ba8c42c11341aa229af51a"
+horizon = "11cd4438f756aa5ed1fb90802dfde0cf7a9e38be"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
