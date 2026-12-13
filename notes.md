@@ -4969,20 +4969,186 @@ package sha is unaffected). The green default above is the run after that fix.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 29 — the explosive mycelial generator: `writing-plans` for SLICE-29-PLAN.md; `test-driven-development` for the 14 red pure rules, 4 red glue tests, the census and carried-content reds before any implementation; `systematic-debugging` for the phase-O harness flakes (root-caused to `bar()`'s 400-line-window freshness count and fixed by delegating to `info()`'s game-time freshness — harness only, no assertion weakened, package bytes unaffected), the forwarded `fmt --check` and forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), and the pre-existing phase-C/L flakes kept as named logs; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-third pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the present-but-unused explode surface recorded as deviation 115); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+## Slice 30 — the Frosty Mycelial Generator (0.2.29, 2026-12-13, SDK 11cd443)
+
+**The slice: gap 9's frosty tier** — the eighth of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after explosive (slice 29). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a one-slot fuel container, a server tick and a
+four-way placement Part — no tank (SLOT-only), no renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-frosty-slice30.log`
+
+Upstream at `ce2852db` (scratch clone read, then deleted; no Java copied); the six-row table was
+re-gated from the fields, not inherited from slice 29's Next-slice prose or the slice-26 skim
+(which says blue ice 7200t and a fallback at 160 — both wrong against the fields; the brief's
+expected snowball 400t@5 is **verified** from `calculate`, not assumed):
+
+- `FrostyGeneratorType`: inputs `[SLOT]` only; slot predicate `calculate(stack).getLeft() > 0`;
+  `calculate` returns ice `Pair.of(20 * 20, 40)`, packed ice `Pair.of(20 * 20, 40)`, blue ice
+  `Pair.of(20 * 20 * 9, 40)` (3,600 ticks — not the slice-26 skim's 7,200), a snowball
+  `Pair.of(20 * 20, 5)`, a snow block `Pair.of(20 * 20, 20)`, snow `Pair.of(25 * 20, 2)`, and
+  `Pair.of(0, 160)` for anything else — a dead row, since the predicate rejects zero-duration
+  rows. `getTimeAndPowerGeneration` copies the stack and `shrink(1)`s — no crafting-remainder
+  branch; an empty slot is `Pair.of(0, 80)`, so the failed-start fallback rate is exactly
+  **80 FE/t** (not `calculate`'s unreachable 160); slot size 64.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`.
+- `MycelialGeneratorBlock`: `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `B` snowballs, `C` ice, `M` machine frame simple.
+- SLOT-only tier, so **no fuel-fluid declared-keys check applies** and no tank is declared.
+- Pin surfaces per part at `11cd443` — item identity via `Host::item_key` + `ItemKey`
+  equality (slices 28/29 precedent), `ItemStack::shrink`, BE type, `block_energy`,
+  `block_container`, four-way Part, tick Part, item carry, harness commands — all present;
+  `item_crafting_remainder` is present but unused by this tier (upstream shrinks plainly).
+  The tier's `onTick` slowness aura (`level_entities_in`, `effect_key`, `ActiveEffect`,
+  `living_add_effect`) is also present at the pin but out of this minimal slice — deviation
+  118. No `blocked(<symbol>)`.
+
+### TDD, in order (all red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/frosty.rs`, bodies `todo!()`): `sdk-test-red-slice30.log` — **520 passed,
+  15 failed**, every failure `not yet implemented`.
+- Glue (`src/frostynet.rs`), census and carried-content tests:
+  `sdk-test-red-slice30-glue.log` — **529 passed, 11 failed** (4 glue `todo!()`, the
+  declared-id census naming `mycelial_frosty` only on the right side, the carried test
+  reading a missing declaration, and 5 collateral `todo!()` panics through the shared
+  part-install test).
+
+Green: **540 passed, 0 failed** (518 before + 17 pure + 4 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean (one scoped-local apply, below); `tools/verify_content.py`
+**611 content files OK** on tree and package, plus selftests catching a dropped declaration
+and a wrong recipe pattern. `src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-29 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 540 passed, 0 failed (`ladder-test-slice30.log`) |
+| fmt | forwarded `fmt --check` failed on the new code (logged); applied scoped-local for the **fmt step only** (`BUILD_LOCAL=1`, `ladder-fmt-apply-slice30.log`), then forwarded `--check` clean (`ladder-fmt-slice30b.log`, `FMT-CLEAN`) |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice30.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 630,932 B (`ladder-build-slice30.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.29 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice30.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice30.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice30.log`) |
+| verify_content (package) | local python | 611 content files OK, tree + package + selftest |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice30.log`) |
+| e2e (first attempt) | forwarded `e2e` | failed at the e2e step itself — `CTL is unset` on the far box (logged, `e2e-slice30-default-forwarded.log`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26/27/28/29 |
+
+No other forwarded step failed, so no other scoped-local retry was needed. Scoped steps,
+exactly: **fmt apply** and the **e2e game legs**.
+
+### In game — phase EB (same default run as EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice30-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Frosty Generator at [476, 101, 0]: 5/100000 FE, progress 399/400, rate 5 FE/t, facing west, input minecraft:snowball, t=14155
+  items: 476, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:snowball"}]
+  one operation: snowball 2 -> 1, buffer 0 -> 5 FE, progress 399/400
+  Frosty Generator at [480, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=14187
+  items: 480, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  Frosty Generator at [484, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input empty, t=14220
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+The saved slot is read back with `data get block … Items` in the leg (2 -> 1 snowballs).
+EA stayed green in the same run (`gunpowder 2 -> 1, buffer 0 -> 160 FE, progress 399/400`), as
+did DZ (`ender pearl 2 -> 1, buffer 0 -> 40 FE, progress 1599/1600`), DY (coal 2 -> 1,
+buffer 0 -> 80 FE, progress 1599/1600), DX (`lava 1000 -> 750 mB, buffer 0 -> 50 FE,
+progress 499/500`) and DW (`raw_ore_meat 4000 -> 0 mB, fermented_ore_meat 0 -> 8000 mB,
+buffer 40 -> 0 FE`), and the frosty recipe's craft case in phase K
+(`mycelial_frosty x1` from five snowballs, ice, the simple frame and two redstone, every
+ingredient consumed).
+
+Counterfactual: `SELFTEST=frosty` inverts EB's expected buffer rise to 6 FE —
+`FAIL: the buffer one generating tick raises (the artefacts 5 FE/t snowball rate) is 5, expected 6`
+(`e2e-slice30-selftest-frosty.log`), the FAIL verdict directly above `EXIT:1` (the audit
+slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in `bar()` kept).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_frosty` (block + item) | `tested` — EB places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — EB: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — EB reads 0 → 5 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot fuel container, predicate `calculate > 0` over six exact items | `tested` — EB snowball leg consumes one of two; the stone leg leaves stone ×3 and the buffer untouched (saved `Items` read back both times) |
+| burn start: one item for its table ticks at its table rate | `tested` — EB primed tick reads progress 399/400 at rate 5 for a snowball (400 ticks); the ice/packed (400t@40), blue ice (3600t@40), snow block (400t@20) and snow (500t@2) rows are `unit-tested` (`a_primed_full_bar_consumes_one_ice…`, `…_blue_ice…`, `…_snow…`) |
+| shrink-only consumption (no crafting remainder) | `tested` by construction — upstream `FrostyGeneratorType` shrinks by one with no remainder branch, and none of its six fuel items has one; the glue's `stack.shrink(1)` is the whole rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 (not `calculate`'s unreachable 160) | `tested` — EB non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_frosty x1` from five snowballs, ice, `#industrialforegoing:machine_frame/simple` and redstone, consuming every ingredient |
+| `onTick` slowness aura (`FrostyGeneratorType.onTick`) | `not ported` — deviation 118 (the pin's `level_entities_in`/`living_add_effect` surfaces are present; out of this minimal slice) |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 117 (as 105/110/112/114) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other eleven mycelial tiers | `not ported` — gap 9 narrowed to them; the slice-26 gate log lists each tier's fuel and rate (its frosty row is superseded by slice 30's gate) |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+116. **The slot predicate is enforced at burn start.** As deviations 109/111/113: upstream's
+    literal `canStart` counts any stacked item (`count > 0`) and its slot filter
+    (`calculate > 0`) is what keeps a non-fuel out; a stone that reached the slot by another
+    path would be shrunk for a zero-tick burn at `calculate`'s dead `Pair.of(0, 160)` row.
+    This port instead requires a fuel row (one of the six) to start (`Machine::can_start`),
+    so a bypassed non-fuel is left in the slot untouched and the failed start takes the
+    empty-slot fallback `Pair.of(0, 80)` — the behaviour the brief's counterfactual asserts.
+    A user notices nothing in normal play.
+117. **No neighbour FE push.** As deviations 105/110/112/114: the buffer is declared
+    extract-only on every face but the tick does not push into neighbouring storages.
+118. **No `onTick` slowness aura.** Upstream's `FrostyGeneratorType.onTick` applies Slowness
+    (10 ticks, amplifier 4) to every living entity in the ±3 box, every fifth game tick while
+    burning. The pin surfaces exist (`level_entities_in` host/levels.rs:348, `effect_key`
+    host/keys.rs:28, `ActiveEffect` entity/types.rs:277, `living_add_effect`
+    host/living.rs:357), but this slice is the brief's snowball minimum over the SLOT-only
+    generator surfaces shared with furnace/ender/explosive, so the aura is not ported. A user
+    notices: entities near a burning frosty generator are not slowed.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.29` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **630,932 B**, 667 entries, no packed `Cargo.lock` |
+| SHA-256 | `8372eea08f8045cf20320cfca5d6e0e460a9d99ab475a1106f810c19467d093b` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.29 update
+
+> Adds the **Frosty Mycelial Generator** (`industrialforegoing:mycelial_frosty`), the eighth
+> tier of the sixteen mycelial generators and a SLOT-only sibling of slice 29's explosive
+> tier: a four-way generator with a 100,000 FE buffer it fills (nothing may be pushed into
+> it) and one fuel slot whose predicate is its six-row calculate table. Its rows burn ice
+> and packed ice for 400 ticks and blue ice for 3,600 ticks at 40 FE a tick, a snowball for
+> 400 ticks at 5 FE a tick, a snow block for 400 ticks at 20 FE a tick and snow for 500
+> ticks at 2 FE a tick, shrinking one fuel item at burn start. Proven in game: seeded with
+> two snowballs and a primed full bar, one tick shows the saved slot at one snowball, the
+> buffer at exactly 5 FE and the bar at 399 of 400; a stone in the slot or an empty slot
+> leaves buffer and slot untouched at the 80 FE/t fallback rate; and its shaped recipe
+> (snowballs, ice, the simple frame, redstone) crafts in the table. The slowness aura is
+> not ported (deviation 118). The other eleven tiers are not ported. `src/runtime.rs` is
+> unchanged, byte for byte; the new pure rules live in `src/frosty.rs` and the glue in
+> `src/frostynet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.29 to the retained MR
+> is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 30 — the frosty mycelial generator: `writing-plans` for SLICE-30-PLAN.md; `test-driven-development` for the 15 red pure rules, 4 red glue tests, the census and carried-content reds before any implementation; `systematic-debugging` for the forwarded `fmt --check` and forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), and for re-gating the slice-26 skim's frosty row against the fields at `ce2852db` (blue ice 3,600t not 7,200t; empty-slot fallback 80 not `calculate`'s unreachable 160); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-fourth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the present-but-unused slowness surfaces recorded as deviation 118); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Frosty mycelial tier** (`industrialforegoing:mycelial_frosty`) — gap 9 narrowed by
-slice 29 to the other twelve tiers. It fits **machines** reusing the SLOT-only generator
-surfaces (block entity type, extract-only buffer, one-slot container, four-way Part, tick)
-with `FrostyGeneratorType`'s six-row table (fields to re-gate at `ce2852db`, including its
-calculate-based slot predicate, its recipe ingredients and its fallback pair). Gate first
-per part at `11cd443` (SLOT-only — no fuel-fluid declared-keys check), then TDD red. The
-in-game assertion would seed two snowballs, prime the bar full under tick freeze, step one
-tick, and assert from the parsed `info` line plus `data get block` that the slot fell by
-one (2 -> 1), the buffer rose by exactly 5 FE and the bar reads 399/400; a non-fuel or
-empty slot leaves buffer, slot and bar untouched; `SELFTEST=frosty` inverts the expected
-buffer delta. (Slimey, the second tier in `TYPES`, still waits on deviation 108's
-undeclared milk fluid key; Frosty also carries an `onTick` to gate explicitly.)
+**The Halitosis mycelial tier** (`industrialforegoing:mycelial_halitosis`) — gap 9 narrowed by
+slice 30 to the other eleven tiers. It fits **machines** reusing the SLOT-only generator surfaces
+(block entity type, extract-only buffer, one-slot container, four-way Part, tick) with
+`HalitosisGeneratorType`'s table (the slice-26 skim lists dragon_breath 12000t@40 — fields to
+re-gate at `ce2852db` in the slice, including its slot predicate, its recipe ingredients, its
+fallback pair and any `onTick`). Gate first per part at `11cd443` (SLOT-only — no fuel-fluid
+declared-keys check), then TDD red. The in-game assertion would seed two dragon breath, prime the
+bar full under tick freeze, step one tick, and assert from the parsed `info` line plus
+`data get block` that the slot fell by one (2 -> 1), the buffer rose by exactly 40 FE and the bar
+reads 11999/12000; a non-fuel or empty slot leaves buffer, slot and bar untouched;
+`SELFTEST=halitosis` inverts the expected buffer delta. (Slimey, the second tier in `TYPES`,
+still waits on deviation 108's undeclared milk fluid key.)
 
 ## Skills
 

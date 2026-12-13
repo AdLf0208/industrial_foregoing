@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "minecraft:snowball",
+    "C": "minecraft:ice",
+    "M": "#industrialforegoing:machine_frame/simple",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "BBB",
+    "BCB",
+    "RMR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:mycelial_frosty"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -342,6 +342,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the frosty mycelial generator (BBB/BCB/RMR, snowballs, ice, a simple frame and redstone)",
+        "industrialforegoing:mycelial_frosty",
+        1,
+        [
+            ("minecraft:snowball", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:ice", 1, ["104"]),
+            ("industrialforegoing:machine_frame_simple", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 
