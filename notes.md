@@ -5462,22 +5462,197 @@ slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in 
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 32 — the pink mycelial generator: `writing-plans` for the ED phase and the pure/glue split cloned from slice 31's halitosis surfaces with the numbers re-gated; `test-driven-development` for the 12 red pure rules (`4 passed, 12 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` and forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), for re-gating the slice-26 skim's pink row against the fields at `ce2852db` (69t@135 verified; predicate is a registry-path substring containing "pink", not an exact item and not `calculate > 0`; `calculate` never returns zero so there is no dead row; no `onTick` override), for the pin's missing reverse key->id read (deviation 122's candidate enumeration, recorded rather than worked around silently), and for the cloned parser's stale `HA_` prefix that failed the first default run at `PK_FACING` (kept as the named flake log, fixed at the parser, output re-verified); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-sixth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the absent `onTick` stated rather than carried as a deviation); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+## Slice 33 — the Netherstar Mycelial Generator (0.2.32, 2026-12-13, SDK 11cd443)
+
+**The slice: gap 9's netherstar tier** — the twelfth of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after pink (slice 32). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a one-slot fuel container, a server tick and a
+four-way placement Part — no tank (SLOT-only), no renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-netherstar-slice33.log`
+
+Upstream at `ce2852db` (scratch clone read, then deleted; no Java copied); the table was
+re-gated from the fields, not inherited from slice 32's Next-slice prose. Two corrections to
+the brief's expectations fall out of the fields and the artefact wins both: the block id is
+`industrialforegoing:mycelial_netherstar` (`getName()` = `"netherstar"`, jar recipe, models and
+lang all agree), not `mycelial_nether_star`; and the tier **does** override `onTick` (see
+deviation 126).
+
+- `NetherStarGeneratorType`: inputs `[SLOT]` only; slot predicate `(stack, integer) ->
+  stack.getItem() == Items.NETHER_STAR` — a single **exact item**, like halitosis's dragon's
+  breath, neither pink's registry-path substring nor frosty's `calculate > 0`;
+  `calculate` is unconditional `Pair.of(2 * 60 * 20, 4000)` = 2400 ticks at 4000 FE/t, so the
+  predicate is what restricts the slot; `getTimeAndPowerGeneration` copies the stack and
+  `shrink(1)`s — no crafting-remainder branch; an empty slot is `Pair.of(0, 80)`, so the
+  failed-start fallback rate is exactly **80 FE/t**; slot size 64. Dead-row check (the frosty
+  lesson): `calculate` never returns a zero duration, so there is no unreachable row — the one
+  predicate-passing item burns the same non-zero pair.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`; `onTick` is called from every fifth
+  game tick while the smart gate passes and the bar is burning or can start.
+- `NetherStarGeneratorType.onTick` **is overridden** (unlike pink/halitosis): Wither (10 ticks,
+  amplifier 2) to every living entity in the ±3 box. This slice is the brief's gated-fuel
+  minimum, so the aura is scoped out as deviation 126 (the pin surfaces exist, as frosty's
+  gate recorded for deviation 118; this is a scope line, not a gap).
+- `MycelialGeneratorBlock`: `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `B` wither skeleton skull, `C` nether star, `M` machine frame supreme
+  (jar recipe agrees).
+- SLOT-only tier, so **no fuel-fluid declared-keys check applies** and no tank is declared.
+  Slimey untouched (deviation 108).
+- Pin surfaces per part at `11cd443` — item identity via `Host::item_key` + `ItemKey`
+  equality over the one exact item (the halitosis precedent), `ItemStack::shrink`, BE type,
+  `block_energy`, `block_container`, four-way Part, tick Part, item carry, harness commands —
+  all present; `item_crafting_remainder` is present but unused by this tier (upstream shrinks
+  plainly). No `blocked(<symbol>)`.
+
+### TDD, in order (red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/netherstar.rs`, bodies `todo!()`): `sdk-test-red-slice33.log` — **2 passed,
+  12 failed** (netherstar-filtered run), every failure `not yet implemented`. (The first
+  forwarded attempt also logged the remote `--locked` lock-file refusal; rerun forwarded
+  without `--locked` — same step, still forwarded.)
+
+Green: **599 passed, 0 failed** (580 before + 14 pure + 4 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean on the forwarded check (no scoped-local needed this slice);
+`tools/verify_content.py` **641 content files OK** on tree and package, plus selftests.
+`src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-32 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 599 passed, 0 failed (`ladder-test-slice33.log`) |
+| fmt | forwarded `fmt --check` | clean (`ladder-fmt-slice33.log`) — no scoped-local apply needed |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice33.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 670,149 B (`ladder-build-slice33.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.32 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice33.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice33.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice33.log`) |
+| verify_content (package) | local python | 641 content files OK, tree + package + selftest |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice33.log`); `libindustrialforegoing.so` carries `Netherstar Generator` / `mycelial_netherstar` |
+| e2e (first attempt) | forwarded `e2e` | failed at the e2e step itself on the far box (logged, `e2e-slice33-default-forwarded.log`, `EXIT:127`, script path absent); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26–32 — the only scoped-local step this slice. One scoped-local selftest attempt failed early on the pre-existing DP powered-miss timing flake (40 FE spent over a slow readout window, kept in the overwritten first selftest log's stead by this note); the rerun reached EE and failed exactly there. No assertion weakened |
+
+No other forwarded step failed, so the e2e game legs are the only scoped-local steps.
+
+### In game — phase EE (same default run as ED, EC, EB, EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice33-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Netherstar Generator at [516, 101, 0]: 4000/100000 FE, progress 2399/2400, rate 4000 FE/t, facing west, input minecraft:nether_star, t=15388
+  items: 516, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:nether_star"}]
+  one operation: nether_star 2 -> 1, buffer 0 -> 4000 FE, progress 2399/2400
+  Netherstar Generator at [520, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=15416
+  items: 520, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  Netherstar Generator at [524, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input empty, t=15449
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+The saved slot is read back with `data get block … Items` in the leg (2 -> 1 nether star).
+ED stayed green in the same run (`pink_dye 2 -> 1, buffer 0 -> 135 FE, progress 68/69`), as
+did EC, EB, EA (`gunpowder 2 -> 1, buffer 0 -> 160 FE, progress 399/400`), DZ (`ender pearl
+2 -> 1, buffer 0 -> 40 FE, progress 1599/1600`), DY (coal 2 -> 1, buffer 0 -> 80 FE, progress
+1599/1600), DX (`lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500`) and DW
+(`raw_ore_meat 4000 -> 0 mB, fermented_ore_meat 0 -> 8000 mB, buffer 40 -> 0 FE`), and the
+netherstar recipe's craft case in phase K (`mycelial_netherstar x1` from five wither skeleton
+skulls, a nether star, the supreme frame and two redstone, every ingredient consumed; 29 shaped
+recipes crafted in that run).
+
+Counterfactual: `SELFTEST=netherstar` inverts EE's expected buffer rise to 4001 FE —
+
+```
+FAIL: the buffer one generating tick raises (the artefacts 4000 FE/t nether_star rate) is 4000, expected 4001
+EXIT:1
+```
+
+(`e2e-slice33-selftest-netherstar.log`), the FAIL verdict directly above `EXIT:1` (the audit
+slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in `bar()` kept).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_netherstar` (block + item) | `tested` — EE places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — EE: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — EE reads 0 → 4000 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot fuel container, predicate exact item `minecraft:nether_star` | `tested` — EE nether_star leg consumes one of two; the stone leg leaves stone ×3 and the buffer untouched (saved `Items` read back both times) |
+| burn start: one item for 2400 ticks at 4000 FE/t | `tested` — EE primed tick reads progress 2399/2400 at rate 4000; a full burn runs 2400 generating ticks `unit-tested` |
+| shrink-only consumption (no crafting remainder) | `tested` — upstream `NetherStarGeneratorType` shrinks by one with no remainder branch; the glue's `stack.shrink(1)` is the whole rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — EE non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_netherstar x1` from five wither skeleton skulls, a nether star, `#industrialforegoing:machine_frame/supreme` and redstone, consuming every ingredient |
+| `onTick` wither aura (±3 box, Wither 10t amp 2, every fifth tick while burning) | `not ported` — deviation 126 (scoped out of the gated-fuel minimum; pin surfaces exist) |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 125 (as 105/110/112/114/117/120/123) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other eight mycelial tiers | `not ported` — gap 9 narrowed to them; the slice-26 gate log lists each tier's fuel and rate |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+124. **The slot predicate is enforced at burn start.** As deviations 109/111/113/116/119/121:
+    upstream's literal `canStart` counts any stacked item (`count > 0`) and its slot filter
+    (exact `NETHER_STAR`) is what keeps a non-fuel out; a stone that reached the slot by another
+    path would be shrunk for a 2400-tick burn at 4000 FE/t, since `calculate` never looks at the
+    item. This port instead requires the fuel row to start (`Machine::can_start`), so a bypassed
+    non-fuel is left in the slot untouched and the failed start takes the empty-slot fallback
+    `Pair.of(0, 80)` — the behaviour the brief's counterfactual asserts, stated exactly (the
+    fallback rate is the artefact's 80, not `calculate`'s 4000). A user notices nothing in
+    normal play.
+125. **No neighbour FE push.** As deviations 105/110/112/114/117/120/123: the buffer is declared
+    extract-only on every face but the tick does not push into neighbouring storages.
+126. **No `onTick` wither aura.** Upstream's `NetherStarGeneratorType.onTick` applies Wither
+    (10 ticks, amplifier 2) to every living entity in the ±3 box, every fifth game tick while
+    the smart gate passes and the generator can start or is burning. The pin surfaces exist
+    (the frosty gate recorded them for deviation 118), but this slice is the brief's gated-fuel
+    minimum over the SLOT-only generator surfaces shared with pink/halitosis, so the aura is
+    not ported. A user notices: entities near a burning netherstar generator are not withered.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.32` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **670,149 B**, 703 entries, no packed `Cargo.lock` |
+| SHA-256 | `4d2b4b9ddeb85cfe2afa08b446b7a7c2b179c265c3e7a79a77467a03b597f520` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.32 update
+
+> Adds the **Netherstar Mycelial Generator** (`industrialforegoing:mycelial_netherstar`), the
+> twelfth tier of the sixteen mycelial generators and a SLOT-only sibling of slice 31's
+> halitosis tier: a four-way generator with a 100,000 FE buffer it fills (nothing may be pushed
+> into it) and one fuel slot whose predicate is the single exact item `minecraft:nether_star`.
+> Such an item burns for 2400 ticks at 4000 FE a tick, shrinking one fuel item at burn start.
+> Proven in game: seeded with two nether stars and a primed full bar, one tick shows the saved
+> slot at one nether star, the buffer at exactly 4000 FE and the bar at 2399 of 2400; a stone
+> in the slot or an empty slot leaves buffer and slot untouched at the 80 FE/t fallback rate;
+> and its shaped recipe (five wither skeleton skulls, a nether star, the supreme frame,
+> redstone) crafts in the table. The wither aura around a burning generator is not ported.
+> The other eight tiers are not ported. `src/runtime.rs` is unchanged, byte for byte; the new
+> pure rules live in `src/netherstar.rs` and the glue in `src/netherstarnet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.32 to the retained MR
+> is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 33 — the netherstar mycelial generator: `writing-plans` for the EE phase and the pure/glue split cloned from slice 31's halitosis surfaces (the same exact-item predicate form) with the numbers re-gated; `test-driven-development` for the 12 red pure rules (`2 passed, 12 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `--locked` lock-file refusal and the forwarded e2e failure (each logged, each the only scoped-local retry for its exact step), for re-gating the slice-32 skim's netherstar row against the fields at `ce2852db` (2400t@4000 verified; predicate is the exact `NETHER_STAR` item, not `calculate > 0` and not a path substring; `calculate` never returns zero so there is no dead row; the block id is `mycelial_netherstar`, not the brief's `mycelial_nether_star`; `onTick` IS overridden, scoped out as deviation 126), for the clone's stale `DRAGON_BREATH_ID` reference and stale 12,000 expectation caught by the first forwarded test run, and for the DP powered-miss timing flake in the first selftest attempt (kept recorded, rerun reached EE); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-seventh pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the present `onTick` stated as a scoped deviation rather than dropped); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Nether Star mycelial tier** (`industrialforegoing:mycelial_nether_star`) — gap 9
-narrowed by slice 32 to the other nine tiers. It fits **machines** reusing the SLOT-only
-generator surfaces (block entity type, extract-only buffer, one-slot container, four-way
-Part, tick) with `NetherStarGeneratorType`'s table (fields to re-gate at `ce2852db` in the
-slice: its slot predicate's FORM — exact item, `calculate > 0`, or path/tag match — its
-recipe ingredients, its fallback pair and any `onTick`; the slice-26 skim's row is a guess
-until re-gated, as frosty's was). Gate first per part at `11cd443` (SLOT-only — no fuel-fluid
-declared-keys check), then TDD red. The in-game assertion would seed two of the gated fuel
-item, prime the bar full under tick freeze, step one tick, and assert from the parsed `info`
-line plus `data get block` that the slot fell by one (2 -> 1), the buffer rose by exactly the
-gated rate and the bar reads burn-time minus one; a non-fuel or empty slot leaves buffer, slot
-and bar untouched at the gated fallback rate (stated from the artefact, with the dead-row
-check frosty taught); `SELFTEST=netherstar` inverts the expected buffer delta. (Slimey, the
-second tier in `TYPES`, still waits on deviation 108's undeclared milk fluid key; untouched.)
+**The Death mycelial tier** (`industrialforegoing:mycelial_death`) — gap 9 narrowed by slice 33
+to the other eight tiers, and the thirteenth in `IMycelialGeneratorType.TYPES`, next after
+netherstar. It fits **machines** reusing the SLOT-only generator surfaces (block entity type,
+extract-only buffer, one-slot container, four-way Part, tick) with `DeathGeneratorType`'s table
+(fields to re-gate at `ce2852db` in the slice: its slot predicate's FORM — exact item,
+`calculate > 0`, or path/tag match — its fuel rows and any `onTick`; the slice-26 skim's row is
+a guess until re-gated, as frosty's was). Gate first per part at `11cd443` (SLOT-only — no
+fuel-fluid declared-keys check), then TDD red. The in-game assertion would seed two of the
+gated fuel item, prime the bar full under tick freeze, step one tick, and assert from the
+parsed `info` line plus `data get block` that the slot fell by one (2 -> 1), the buffer rose
+by exactly the gated rate and the bar reads burn-time minus one; a non-fuel or empty slot
+leaves buffer, slot and bar untouched at the gated fallback rate (stated from the artefact,
+with the dead-row check frosty taught); `SELFTEST=death` inverts the expected buffer delta.
+(Slimey, the second tier in `TYPES`, still waits on deviation 108's undeclared milk fluid
+key; untouched.)
 
 ## Skills
 

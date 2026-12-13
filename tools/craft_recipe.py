@@ -375,6 +375,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the netherstar mycelial generator (BBB/BCB/RMR, wither skeleton skulls, a nether star, a supreme frame and redstone)",
+        "industrialforegoing:mycelial_netherstar",
+        1,
+        [
+            ("minecraft:wither_skeleton_skull", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:nether_star", 1, ["104"]),
+            ("industrialforegoing:machine_frame_supreme", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 
