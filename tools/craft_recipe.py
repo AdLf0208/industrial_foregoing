@@ -309,6 +309,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the furnace mycelial generator (BBB/BCB/RMR, #c:storage_blocks/coal, a furnace, a simple frame and redstone)",
+        "industrialforegoing:mycelial_furnace",
+        1,
+        [
+            ("minecraft:coal_block", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:furnace", 1, ["104"]),
+            ("industrialforegoing:machine_frame_simple", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 

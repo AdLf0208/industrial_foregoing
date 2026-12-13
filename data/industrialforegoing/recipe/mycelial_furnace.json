@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "#c:storage_blocks/coal",
+    "C": "minecraft:furnace",
+    "M": "#industrialforegoing:machine_frame/simple",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "BBB",
+    "BCB",
+    "RMR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:mycelial_furnace"
+  },
+  "type": "minecraft:crafting_shaped"
+}

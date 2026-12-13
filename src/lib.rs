@@ -56,6 +56,8 @@ pub mod fluidplacer;
 pub mod fluidplacernet;
 pub mod fluidsieving;
 pub mod fluidsievingnet;
+pub mod furnace;
+pub mod furnacenet;
 pub mod laser;
 pub mod laserdrill;
 pub mod latex;
@@ -251,6 +253,9 @@ impl Hooks for Mod {
         // The magma mycelial generator (slice 26, one tier of sixteen): its extract-only buffer,
         // fill-only lava tank, one-slot container and tick. Vanilla lava is already a declared key.
         magmanet::declare(r);
+        // The furnace mycelial generator (slice 27, the SLOT-only tier): its extract-only buffer,
+        // one fuel slot and tick. No tank, so no fuel-fluid declaration is needed.
+        furnacenet::declare(r);
         // Its own recipe type **and** the read-only serializer for it: the game refuses a file
         // whose type has no serializer ("unregistered recipe serializer
         // industrialforegoing:dissolution_chamber", measured in game), and API 36's machine route
@@ -460,6 +465,12 @@ impl Hooks for Mod {
                 magmanet::has_contents(&saved),
                 magmanet::item(),
                 magmanet::carried_patch(&saved),
+            )
+        } else if block == furnacenet::BLOCK {
+            (
+                furnacenet::has_contents(&saved),
+                furnacenet::item(),
+                furnacenet::carried_patch(&saved),
             )
         } else {
             return Flow::Continue;
@@ -685,6 +696,11 @@ impl Hooks for Mod {
         // The magma mycelial generator (slice 26): its readout, FE/bar setters and lava seed.
         if current_block(host, pos).as_deref() == Some(magmanet::BLOCK) {
             magma_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The furnace mycelial generator (slice 27): its readout and FE/bar setters.
+        if current_block(host, pos).as_deref() == Some(furnacenet::BLOCK) {
+            furnace_command(host, invocation, pos, sub);
             return Flow::Cancel;
         }
         if sub == "fluid" {
@@ -1954,6 +1970,43 @@ fn magma_command(
     }
 }
 
+/// The furnace mycelial generator's harness commands (`furnacenet`'s readout and FE/bar setters).
+/// Upstream has no commands; these are the numbers its GUI would show.
+fn furnace_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = furnacenet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::furnace::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => ("ticks", i32::MAX, "ticks of bar", KEY_PROGRESS),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = furnacenet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Furnace Generator at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a furnace generator.")
+                },
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
 /// The plant gatherer's own harness commands: its readout and the FE and bar setters that let
 /// the in-game leg force exactly one attempt.
 fn plantgather_command(
@@ -2869,6 +2922,7 @@ mod content {
                 "washing_factory",
                 "fermentation_station",
                 "mycelial_magma",
+                "mycelial_furnace",
             ]
             .map(|id| format!("industrialforegoing:{id}")),
         );
@@ -4474,6 +4528,74 @@ mod content {
                 "\"block.industrialforegoing.mycelial_magma\": \"Magma Mycelial Generator\""
             ),
             "the jar's Magma Mycelial Generator name is missing"
+        );
+    }
+
+    #[test]
+    fn the_furnace_generator_is_carried() {
+        let id = "mycelial_furnace";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("mycelial_generator")
+                && model.contains("generator_front_furnace")
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_front_furnace.png"
+                )
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_side_furnace.png"
+                )
+                && has("assets/industrialforegoing/textures/block/generators/generator_side.png"),
+            "{id}'s model chain does not name carried generator textures"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        for ingredient in [
+            "#c:storage_blocks/coal",
+            "#industrialforegoing:machine_frame/simple",
+            "minecraft:furnace",
+            "minecraft:redstone",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            recipe.contains("\"BBB\"") && recipe.contains("\"BCB\"") && recipe.contains("\"RMR\""),
+            "{id}'s recipe is not the jar's BBB/BCB/RMR"
+        );
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json").contains(
+                "\"block.industrialforegoing.mycelial_furnace\": \"Furnace Mycelial Generator\""
+            ),
+            "the jar's Furnace Mycelial Generator name is missing"
         );
     }
 }

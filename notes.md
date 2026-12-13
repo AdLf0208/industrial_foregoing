@@ -4491,21 +4491,163 @@ failed two default attempts before the green run (`e2e-slice26-default-flake-c{,
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 26 — the magma mycelial generator: `writing-plans` for SLICE-26-PLAN.md; `test-driven-development` for the 11 red pure rules, 7 red glue tests and the census red before any implementation; `systematic-debugging` for the craft harness bucket-remainder defect (lava bucket left the same remainder as water), the two phase-C condensation flakes kept as named logs with no assertion weakened, and the frozen-read design for a burn that keeps generating; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twentieth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+## Slice 27 — the Furnace Mycelial Generator (0.2.26, 2026-12-13, SDK 11cd443)
+
+**The slice: gap 9's furnace tier** — the first of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after magma (slice 26). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a one-slot fuel container, a server tick and a
+four-way placement Part — no tank (SLOT-only), no renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-furnace-slice27.log`
+
+Upstream at `ce2852db` (scratch clone read, then deleted; no Java copied):
+
+- `FurnaceGeneratorType`: inputs `[SLOT]` only; slot predicate `stack.getBurnTime(SMELTING) > 0`;
+  `getTimeAndPowerGeneration` shrinks one fuel item (keeping any crafting remainder) and returns
+  `Pair.of(burnTime, 80)` (`Pair.of(0, 80)` empty); slot size 64.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting both
+  100000, bar `ProgressBarComponent(30, 20, 0, 100)`, one slot per `SLOT` input.
+- `MycelialGeneratorBlock`: `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `B` `#c:storage_blocks/coal`, `C` a furnace, `M` machine frame simple.
+- SLOT-only tier, so **no fuel-fluid declared-keys check applies** and no tank is declared.
+- Pin surfaces per part at `11cd443` — `Host::item_burn_time` (SDK items host),
+  `Host::item_crafting_remainder`, BE type, `block_energy`, `block_container`, four-way Part,
+  tick Part, item carry, harness commands — all present; no `blocked(<symbol>)`.
+
+### TDD, in order (all red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/furnace.rs`, bodies `todo!()`): `sdk-test-red-slice27.log` — **462 passed,
+  11 failed**, every failure `not yet implemented`.
+- Glue (`src/furnacenet.rs`), census and carried-content tests:
+  `sdk-test-red-slice27-glue.log` — **461 passed, 17 failed** (11 pure + 4 glue `todo!()`, the
+  declared-id census naming `mycelial_furnace` only on the right side, and the carried test
+  reading a missing declaration).
+
+Green: **478 passed, 0 failed** (460 before + 13 pure + 4 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean (one scoped-local apply, below); `tools/verify_content.py`
+**581 content files OK** on tree and package, plus selftests catching a dropped declaration,
+a wrong recipe pattern and a dropped coal tag. `src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-26 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 478 passed, 0 failed (`ladder-test-slice27.log`) |
+| fmt | forwarded `fmt --check` failed on the new code (logged); applied scoped-local for the **fmt step only** (`BUILD_LOCAL=1`, `ladder-fmt-apply-slice27.log`), then forwarded `--check` clean (`ladder-fmt-slice27b.log`, `FMT-CLEAN`) |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice27.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 591,369 B (`ladder-build-slice27.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.26 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-fits-slice27.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice27b.log`; `--build 11cd443` and `--build nightly` were tried forwarded first and refused by the remote index, logged in `ladder-check-fits-slice27.log` / `ladder-fits-slice27.log`) |
+| verify-sdk-package | local python | **1/1** (its tests line quotes the older `sdk-test.log`, 402 passed; the fresh log shows 478) |
+| verify_content (package) | local python | 581 content files OK |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice27.log`) |
+
+No other forwarded step failed, so no other scoped-local retry was needed.
+
+### In game — phase DY (same default run as DW, DX and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice27-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Furnace Generator at [440, 101, 0]: 80/100000 FE, progress 1599/1600, rate 80 FE/t, facing west, input minecraft:coal, t=12825
+  items: 440, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:coal"}]
+  one operation: coal 2 -> 1, buffer 0 -> 80 FE, progress 1599/1600
+  Furnace Generator at [444, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=12859
+  items: 444, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  Furnace Generator at [448, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input empty, t=12896
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+DW stayed green in the same run (`raw_ore_meat 4000 -> 0 mB, fermented_ore_meat 0 -> 8000 mB,
+buffer 40 -> 0 FE`), as did DX (`lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500`;
+redstone burn 100 FE; empty tank fallback 80) and the furnace recipe's craft case in phase K
+(`mycelial_furnace x1` from five `#c:storage_blocks/coal` blocks, a furnace, the simple frame
+and two redstone, every ingredient consumed).
+
+Counterfactuals, both fail-capable with the verdict directly above `EXIT:1` (the audit slice's
+`fail()` ordering preserved untouched): `SELFTEST=furnace` inverts DY's expected buffer rise to
+81 FE — `FAIL: the buffer one generating tick raises (the artefacts 80 FE/t rate) is 80,
+expected 81` (`e2e-slice27-selftest-furnace.log`); `SELFTEST=mycelial` (the brief's token)
+inverts the same DY expectation and DX's, and fails first at DX —
+`FAIL: the buffer one generating tick raises (rate without redstone) is 50, expected 51`
+(`e2e-slice27-selftest.log`).
+
+One harness flake, kept and re-run unchanged: the pre-existing phase-C condensation race
+(`the sources is 2, expected 1`, recorded since slice 16) failed the first default attempt
+(`e2e-slice27-default-flake-c.log`); the second attempt is the green default above.
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_furnace` (block + item) | `tested` — DY places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — DY: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — DY reads 0 → 80 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot fuel container, predicate burn time > 0 | `tested` — DY coal leg consumes one of two; the stone leg leaves stone ×3 and the buffer untouched (saved `Items` read back both times) |
+| burn start: one item for its burn ticks at 80 FE/t | `tested` — DY primed tick reads progress 1599/1600 at rate 80 for coal (1,600 ticks) |
+| crafting remainder kept at burn start | `unit-tested` by construction (`burn_time_of` + `item_crafting_remainder` in the tick; no vanilla fuel with a remainder and stack > 1 was exercised in game) |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — DY non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_furnace x1` from `#c:storage_blocks/coal` (coal blocks), a furnace, `#industrialforegoing:machine_frame/simple` and redstone, consuming every ingredient |
+| `#c:storage_blocks/coal` tag declaration | `tested` — carried as `minecraft:coal_block` only; phase K's craft resolves it |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 110 (as 105 for magma) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other fourteen mycelial tiers | `not ported` — gap 9 narrowed to them; the slice-26 gate log lists each tier's fuel and rate |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+109. **The slot predicate is enforced at burn start.** Upstream's literal `canStart` counts any
+    stacked item (`count > 0`) and its slot filter is what keeps a non-fuel out; a non-fuel that
+    reached the slot by another path would be shrunk for a zero-tick burn. This port instead
+    requires a positive burn time to start (`Machine::can_start`), so a bypassed non-fuel is
+    left in the slot untouched — the behaviour the brief's counterfactual asserts, and the one
+    the upstream filter exists to guarantee. A user notices nothing in normal play.
+110. **No neighbour FE push.** As deviation 105 for magma: the buffer is declared extract-only
+    on every face but the tick does not push into neighbouring storages.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.26` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **591,369 B**, 631 entries, no packed `Cargo.lock` |
+| SHA-256 | `e28993e2c76aec8c81b999a4ba4502cb534bf00e52769f80ce1075b3a29a9d01` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.26 update
+
+> Adds the **Furnace Mycelial Generator** (`industrialforegoing:mycelial_furnace`), the first
+> tier of the sixteen mycelial generators and a SLOT-only sibling of slice 26's magma tier: a
+> four-way generator with a 100,000 FE buffer it fills (nothing may be pushed into it) and one
+> fuel slot whose predicate is a positive smelting burn time. At burn start it consumes one
+> fuel item — keeping any crafting remainder — for that item's burn ticks at 80 FE a tick.
+> Proven in game: seeded with two coal and a primed full bar, one tick shows the saved slot at
+> one coal, the buffer at exactly 80 FE and the bar at 1599 of 1600; a stone in the slot or an
+> empty slot leaves buffer and slot untouched; and its shaped recipe (coal blocks, a furnace,
+> the simple frame, redstone) crafts in the table. The other fourteen tiers are not ported.
+> `src/runtime.rs` is unchanged, byte for byte; the new pure rules live in `src/furnace.rs`
+> and the glue in `src/furnacenet.rs`. Publishable: yes — but nothing was published here;
+> appending 0.2.26 to the retained MR is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 27 — the furnace mycelial generator: `writing-plans` for SLICE-27-PLAN.md; `test-driven-development` for the 11 red pure rules, 4 red glue tests, the census and carried-content reds before any implementation; `systematic-debugging` for the fits build-name refusals (forwarded `--build 11cd443` short hash and `--build nightly` both refused by the remote index; the full pin hash fits forwarded), the phase-C condensation flake kept as a named log with no assertion weakened, and the frozen-read design reused from DX; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-first pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Furnace mycelial tier** (`industrialforegoing:mycelial_furnace`) — gap 9 narrowed by slice 26
-to the other fifteen tiers, and furnace is the first of `IMycelialGeneratorType.TYPES`. It fits
-**machines** reusing slice 26's generator surfaces (block entity type, extract-only buffer, tank
-declaration machinery, four-way Part, tick) with its own one-slot input: the slot predicate is a
-positive smelting burn time, the pin answers it server-side (`Host::item_burn_time`, verified in
-the SDK at `11cd443`), and burn start consumes one fuel item (keeping any crafting remainder) for
-that item's burn ticks at the type's 80 FE/t. Gate first at `ce2852db`: Tile/Config/Block fields
-(already collected in the slice-26 gate log — furnace is a SLOT-only tier, so no fuel-fluid
-declared-keys check applies), the burn-time surface per part at `11cd443`, then TDD red. The
-in-game assertion would seed one coal in the slot, prime the bar full under tick freeze, step one
-tick, and assert from the parsed `info` line plus `data get block` that the slot count fell by one,
-the buffer rose by exactly 80 FE and the bar reads burn-time minus one; a non-fuel item (or empty
-slot) leaves buffer, slot and bar untouched; `SELFTEST=mycelial` inverts the expected buffer delta.
+**The Ender mycelial tier** (`industrialforegoing:mycelial_ender`) — gap 9 narrowed by slice 27
+to the other fourteen tiers. It fits **machines** reusing slice 27's SLOT-only generator
+surfaces (block entity type, extract-only buffer, one-slot container, four-way Part, tick) with
+a two-row fuel table instead of a burn-time lookup: an ender pearl burns 1600 ticks at 40 FE/t
+and an ender eye 3200 ticks at 80 FE/t (fields to re-gate at `ce2852db` in
+`EnderGeneratorType`, including its slot predicate, recipe ingredients and whether the eye
+leaves anything behind). Gate first per part at `11cd443` (SLOT-only — no fuel-fluid
+declared-keys check; the new surface is only the item-id predicate in glue), then TDD red. The
+in-game assertion would seed one ender pearl, prime the bar full under tick freeze, step one
+tick, and assert from the parsed `info` line plus `data get block` that the slot fell by one,
+the buffer rose by exactly 40 FE and the bar reads 1599/1600; a non-fuel or empty slot leaves
+buffer, slot and bar untouched; `SELFTEST=ender` inverts the expected buffer delta. (The
+second tier in `TYPES`, slimey, still waits on deviation 108's undeclared milk fluid key.)
 
 
 ## Skills

@@ -75,6 +75,8 @@ DUPLICATOR = ["mob_duplicator"]
 ANIMAL = ["animal_rancher"]
 # Slice 26: the magma tier of the sixteen mycelial generators (one tier first).
 MAGMA = ["mycelial_magma"]
+# Slice 27: the furnace tier, first in IMycelialGeneratorType.TYPES (SLOT-only).
+FURNACE = ["mycelial_furnace"]
 TOOL = "mob_imprisonment_tool"
 PINK_ITEMS = ["pink_slime", "pink_slime_ingot"]
 PINK_BLOCK = "pink_slime_block"
@@ -689,6 +691,57 @@ def check(files: Files) -> list[str]:
         if lang.get(f"block.{MOD}.{machine}") != "Magma Mycelial Generator":
             failures.append(f"the {machine} does not carry the jar's name")
 
+    # Slice 27: the furnace mycelial generator — declared, named, modelled (its model parents
+    # the shared mycelial_generator model), with a blockstate, a 26.3 loot table, a pickaxe
+    # entry and its BBB/BCB/RMR shaped recipe, every ingredient shipped here or in vanilla.
+    for machine in FURNACE:
+        item_id = f"{MOD}:{machine}"
+        if item_id not in blocks:
+            failures.append(f"the {machine} is not declared as a block")
+        for name in (
+            f"assets/{MOD}/blockstates/{machine}.json",
+            f"assets/{MOD}/models/block/{machine}.json",
+            "assets/industrialforegoing/models/block/mycelial_generator.json",
+            "assets/industrialforegoing/textures/block/generators/generator_front_furnace.png",
+            "assets/industrialforegoing/textures/block/generators/generator_side_furnace.png",
+            "assets/industrialforegoing/textures/block/generators/generator_side.png",
+            f"assets/{MOD}/items/{machine}.json",
+            f"data/{MOD}/horizon/block/{machine}.json",
+            "data/c/tags/item/storage_blocks/coal.json",
+        ):
+            if not files.has(name):
+                failures.append(f"the {machine} has no {name}")
+        loot = f"data/{MOD}/loot_table/blocks/{machine}.json"
+        if not files.has(loot):
+            failures.append(f"the {machine} has no loot table")
+        elif "\"type\": \"minecraft:survives_explosion\"" not in json.dumps(files.json(loot)):
+            failures.append(f"{loot} is not in 26.3's condition shape, so it drops nothing")
+        if item_id not in pickaxe_values(files):
+            failures.append(f"the {machine} has requires_tool but no mineable/pickaxe entry")
+        declaration = files.json(f"data/{MOD}/horizon/block/{machine}.json")
+        if declaration.get("template") != "minecraft:iron_block":
+            failures.append(f"the {machine} is not on the jar's iron-block template")
+        if "subfacing" not in declaration.get("state_properties", {}):
+            failures.append(f"the {machine} declares no subfacing property")
+        shaped = files.json(f"data/{MOD}/recipe/{machine}.json")
+        keys = set(shaped.get("key", {}).values())
+        for tag in ("#c:storage_blocks/coal", f"#{MOD}:machine_frame/simple",
+                    "minecraft:furnace", "minecraft:redstone"):
+            if tag not in keys:
+                failures.append(f"the {machine} recipe does not name {tag}")
+        if shaped.get("pattern") != ["BBB", "BCB", "RMR"]:
+            failures.append(f"the {machine} recipe is not the jar's BBB/BCB/RMR")
+        if shaped.get("result", {}).get("id") != item_id:
+            failures.append(f"the {machine} recipe does not result in the machine")
+        if "neoforge:conditions" in shaped:
+            failures.append(f"the {machine} recipe still carries a NeoForge condition")
+        coal_tag = files.json("data/c/tags/item/storage_blocks/coal.json")
+        if coal_tag.get("values") != ["minecraft:coal_block"]:
+            failures.append(f"the {machine} coal tag is not vanilla's coal block")
+        lang = files.json(f"assets/{MOD}/lang/en_us.json")
+        if lang.get(f"block.{MOD}.{machine}") != "Furnace Mycelial Generator":
+            failures.append(f"the {machine} does not carry the jar's name")
+
     # Every tag value resolves, including the ones this port writes for the
     # convention tags 26.3's base data does not ship.
     for name, values in tag_values.items():
@@ -821,6 +874,20 @@ def selftest() -> int:
                     lambda value: value | {"pattern": ["BBB", "BBB", "RMR"]}
             },
         ),
+        (
+            "the furnace generator's declaration",
+            f"data/{MOD}/horizon/block/{FURNACE[0]}.json", {}
+        ),
+        (
+            "the furnace generator's pattern",
+            None,
+            {
+                f"data/{MOD}/recipe/{FURNACE[0]}.json":
+                    lambda value: value | {"pattern": ["BBB", "BBB", "RMR"]}
+            },
+        ),
+        ("the furnace generator's coal tag",
+         "data/c/tags/item/storage_blocks/coal.json", {}),
         ("the pink slime ingot tag", "data/c/tags/item/ingots/pink_slime.json", {}),
         (
             "the pink slime block's eight-for-one",
