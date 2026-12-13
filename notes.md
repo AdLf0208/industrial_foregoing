@@ -5636,21 +5636,196 @@ slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in 
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 33 — the netherstar mycelial generator: `writing-plans` for the EE phase and the pure/glue split cloned from slice 31's halitosis surfaces (the same exact-item predicate form) with the numbers re-gated; `test-driven-development` for the 12 red pure rules (`2 passed, 12 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `--locked` lock-file refusal and the forwarded e2e failure (each logged, each the only scoped-local retry for its exact step), for re-gating the slice-32 skim's netherstar row against the fields at `ce2852db` (2400t@4000 verified; predicate is the exact `NETHER_STAR` item, not `calculate > 0` and not a path substring; `calculate` never returns zero so there is no dead row; the block id is `mycelial_netherstar`, not the brief's `mycelial_nether_star`; `onTick` IS overridden, scoped out as deviation 126), for the clone's stale `DRAGON_BREATH_ID` reference and stale 12,000 expectation caught by the first forwarded test run, and for the DP powered-miss timing flake in the first selftest attempt (kept recorded, rerun reached EE); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-seventh pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the present `onTick` stated as a scoped deviation rather than dropped); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+## Slice 34 — the Death Mycelial Generator (0.2.33, 2026-12-13, SDK 11cd443)
+
+**The slice: gap 9's death tier** — the thirteenth of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after netherstar (slice 33). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a one-slot fuel container, a server tick and a
+four-way placement Part — no tank (SLOT-only), no renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-death-slice34.log`
+
+Upstream at `ce2852db4b34af3ab1b9637cff0b327d4bb561d5` (scratch clone read, then deleted; no
+Java copied); the table was re-gated from `DeathGeneratorType`'s fields, not inherited from
+slice 32's Next-slice prose. The predicate FORM is the load-bearing fact and is neither of the
+two previous slices' forms:
+
+- `DeathGeneratorType`: inputs `[SLOT]` only; slot predicate `(stack, integer) ->
+  calculate(stack).getLeft() > 0` — the **calculate>0 form** (frosty's form), not netherstar's
+  single exact item and not pink's registry-path substring. `calculate` maps four exact items —
+  rotten flesh, bone, bone block and wither skeleton skull — every one to
+  `Pair.of(10 * 20, 20)` = 200 ticks at 20 FE/t, and any other item to `Pair.of(0, 80)`;
+  `getTimeAndPowerGeneration` copies the stack and `shrink(1)`s — no crafting-remainder branch;
+  an empty slot is `Pair.of(0, 80)`, so the failed-start fallback rate is exactly **80 FE/t**;
+  slot size 64. Dead-row check (the frosty lesson): `calculate`'s unknown row `Pair.of(0, 80)`
+  has left 0, so the `calculate > 0` predicate never admits it — unreachable through the
+  predicate — and it coincides with the empty-slot fallback, so the fallback rate is 80 either
+  way (see deviation 127 for the consumption difference this port makes).
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`; `onTick` is called from every fifth
+  game tick while the smart gate passes and the bar is burning or can start.
+- `DeathGeneratorType.onTick` **is overridden** (unlike pink/halitosis): generic damage 0.5 to
+  every living entity in the ±3 box. This slice is the brief's gated-fuel minimum, so the aura
+  is scoped out as deviation 129 (the pin surfaces exist, as netherstar's 126 gate recorded).
+- `MycelialGeneratorBlock`: `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `B` rotten flesh, `C` bone, `M` machine frame advanced (jar recipe agrees).
+- SLOT-only tier, so **no fuel-fluid declared-keys check applies** and no tank is declared.
+  Slimey untouched (deviation 108).
+- Pin surfaces per part at `11cd443` — item identity via `Host::item_key` + `ItemKey`
+  equality over the four fuels (the frosty precedent), `ItemStack::shrink`, BE type,
+  `block_energy`, `block_container`, four-way Part, tick Part, item carry, harness commands —
+  all present; `item_crafting_remainder` is present but unused by this tier (upstream shrinks
+  plainly). No `blocked(<symbol>)`.
+
+### TDD, in order (red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/death.rs`, `fuel_for`/`tick`/`consume_fuel` bodies `todo!()`):
+  `sdk-test-red-slice34.log` — **4 passed, 10 failed** (death-filtered forwarded run), every
+  failure `not yet implemented`.
+
+Green: **618 passed, 0 failed** (599 before + 14 pure + 4 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean on the scoped-local apply after the forwarded `fmt --check`
+failure (the logged diffs are in `ladder-fmt-slice34.log`, the apply in
+`ladder-fmt-apply-slice34.log`); `tools/verify_content.py` **651 content files OK**.
+`src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-33 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 618 passed, 0 failed (`ladder-test-slice34.log`) |
+| fmt | forwarded `fmt --check` failed (diffs logged); scoped-local apply | clean (`ladder-fmt-slice34.log`, `ladder-fmt-apply-slice34.log`) — the only scoped-local ladder step besides the e2e game legs |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice34.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 683,238 B (`ladder-build-slice34.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.33 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice34.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice34.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice34.log`) |
+| verify_content | local python | 651 content files OK (`ladder-verifycontent-slice34.log`) |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice34.log`); `libindustrialforegoing.so` carries `mycelial_death` |
+| e2e (first attempt) | forwarded `e2e` | failed at the e2e step itself on the far box (logged, `e2e-slice34-default-forwarded.log`, `CTL is unset`, `EXIT:1`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26–33 — the scoped-local e2e step this slice |
+
+No other forwarded step failed.
+
+### In game — phase FF (same default run as EE, ED, EC, EB, EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice34-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Death Generator at [528, 101, 0]: 20/100000 FE, progress 199/200, rate 20 FE/t, facing west, input minecraft:rotten_flesh, t=15065
+  items: 528, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:rotten_flesh"}]
+  one operation: rotten_flesh 2 -> 1, buffer 0 -> 20 FE, progress 199/200
+  Death Generator at [532, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=15097
+  items: 532, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  Death Generator at [536, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input empty, t=15132
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+The saved slot is read back with `data get block … Items` in the leg (2 -> 1 rotten flesh).
+EE stayed green in the same run (`nether_star 2 -> 1, buffer 0 -> 4000 FE, progress 2399/2400`),
+as did ED (`pink_dye 2 -> 1, buffer 0 -> 135 FE, progress 68/69`), EC, EB, EA (`gunpowder
+2 -> 1, buffer 0 -> 160 FE, progress 399/400`), DZ (`ender pearl 2 -> 1, buffer 0 -> 40 FE,
+progress 1599/1600`), DY (`coal 2 -> 1, buffer 0 -> 80 FE, progress 1599/1600`), DX (`lava
+1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500`) and DW (`raw_ore_meat 4000 -> 0 mB,
+fermented_ore_meat 0 -> 8000 mB, buffer 40 -> 0 FE`), and the death recipe's craft case in
+phase K (`mycelial_death x1` from five rotten flesh, a bone, the advanced frame and two
+redstone, every ingredient consumed; 30 shaped recipes crafted in that run).
+
+Counterfactual: `SELFTEST=death` inverts FF's expected buffer rise to 21 FE —
+
+```
+FAIL: the buffer one generating tick raises (the artefacts 20 FE/t rotten_flesh rate) is 20, expected 21
+EXIT:1
+```
+
+(`e2e-slice34-selftest-death.log`), the FAIL verdict directly above `EXIT:1` (the audit
+slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in `bar()` kept).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_death` (block + item) | `tested` — FF places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — FF: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — FF reads 0 → 20 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot fuel container, predicate `calculate > 0` over rotten_flesh/bone/bone_block/wither_skeleton_skull | `tested` — FF rotten_flesh leg consumes one of two; the stone leg leaves stone ×3 and the buffer untouched (saved `Items` read back both times) |
+| burn start: one item for 200 ticks at 20 FE/t (every fuel row identical) | `tested` — FF primed tick reads progress 199/200 at rate 20; a full burn runs 200 generating ticks `unit-tested`, the four-row table `unit-tested` |
+| shrink-only consumption (no crafting remainder) | `tested` — upstream `DeathGeneratorType` shrinks by one with no remainder branch; the glue's `stack.shrink(1)` is the whole rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — FF non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_death x1` from five rotten flesh, a bone, `#industrialforegoing:machine_frame/advanced` and redstone, consuming every ingredient |
+| `onTick` generic-damage aura (±3 box, 0.5 hurt, every fifth tick while burning) | `not ported` — deviation 129 (scoped out of the gated-fuel minimum; pin surfaces exist) |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 128 (as 105/110/112/114/117/120/123/125) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other seven mycelial tiers | `not ported` — gap 9 narrowed to them; the slice-26 gate log lists each tier's fuel and rate |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+127. **The slot predicate is enforced at burn start.** As deviations 109/111/113/116/119/121/124:
+    upstream's literal `canStart` counts any stacked item (`count > 0`) and its
+    `getTimeAndPowerGeneration` shrinks one before calling `calculate`; its slot filter
+    (`calculate > 0` over the four fuels) is what keeps a non-fuel out in normal play. A stone
+    that reached the slot by another path would be shrunk for a zero-length `Pair.of(0, 80)`
+    burn upstream. This port instead requires the fuel row to start (`Machine::can_start`), so
+    a bypassed non-fuel is left in the slot untouched and the failed start takes the
+    empty-slot fallback `Pair.of(0, 80)` — stated exactly (here the unstated upstream burn and
+    this port agree on the 80 FE/t rate and the zero-length bar; they differ only in whether
+    the stone shrinks). A user notices nothing in normal play.
+128. **No neighbour FE push.** As deviations 105/110/112/114/117/120/123/125: the buffer is
+    declared extract-only on every face but the tick does not push into neighbouring storages.
+129. **No `onTick` damage aura.** Upstream's `DeathGeneratorType.onTick` hurts every living
+    entity in the ±3 box for 0.5 generic damage, every fifth game tick while the smart gate
+    passes and the generator can start or is burning. The pin surfaces exist (the netherstar
+    gate recorded them for deviation 126), but this slice is the brief's gated-fuel minimum
+    over the SLOT-only generator surfaces shared with frosty, so the aura is not ported. A
+    user notices: entities near a burning death generator are not hurt.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.33` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **683,238 B**, 715 entries, no packed `Cargo.lock` |
+| SHA-256 | `be6ef11a91c7879a09c21d8a0ea7b533b157da63417d08ebea11130c821a0241` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.33 update
+
+> Adds the **Death Mycelial Generator** (`industrialforegoing:mycelial_death`), the thirteenth
+> tier of the sixteen mycelial generators and a SLOT-only sibling of slice 30's frosty tier: a
+> four-way generator with a 100,000 FE buffer it fills (nothing may be pushed into it) and one
+> fuel slot whose predicate is `calculate > 0` over four items — rotten flesh, bone, bone block
+> and wither skeleton skull — every one burning 200 ticks at 20 FE a tick, shrinking one fuel
+> item at burn start. Proven in game: seeded with two rotten flesh and a primed full bar, one
+> tick shows the saved slot at one rotten flesh, the buffer at exactly 20 FE and the bar at
+> 199 of 200; a stone in the slot or an empty slot leaves buffer and slot untouched at the
+> 80 FE/t fallback rate; and its shaped recipe (five rotten flesh, a bone, the advanced frame,
+> redstone) crafts in the table. The damage aura around a burning generator is not ported.
+> The other seven tiers are not ported. `src/runtime.rs` is unchanged, byte for byte; the new
+> pure rules live in `src/death.rs` and the glue in `src/deathnet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.33 to the retained MR
+> (PR #2083) is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 34 — the death mycelial generator: `writing-plans` for the FF phase and the pure/glue split cloned from slice 30's frosty surfaces (the same `calculate > 0` predicate form) with the numbers re-gated; `test-driven-development` for the 10 red pure rules (`4 passed, 10 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure and forwarded e2e failure (each logged, each the only scoped-local retry for its exact step), for re-gating the slice-32 skim's death row against the fields at `ce2852db` (200t@20 for all four fuels verified; predicate is `calculate > 0` over rotten_flesh/bone/bone_block/wither_skeleton_skull, not an exact item and not a path substring; `calculate`'s unknown row is `Pair.of(0, 80)`, unreachable through the predicate and coincident with the fallback; `onTick` IS overridden, scoped out as deviation 129), and for the two backgrounded shell waits that turned out to be slot-queue waits, not lost jobs; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-eighth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the present `onTick` stated as a scoped deviation rather than dropped); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
+
 ## Next slice
 
-**The Death mycelial tier** (`industrialforegoing:mycelial_death`) — gap 9 narrowed by slice 33
-to the other eight tiers, and the thirteenth in `IMycelialGeneratorType.TYPES`, next after
-netherstar. It fits **machines** reusing the SLOT-only generator surfaces (block entity type,
-extract-only buffer, one-slot container, four-way Part, tick) with `DeathGeneratorType`'s table
-(fields to re-gate at `ce2852db` in the slice: its slot predicate's FORM — exact item,
-`calculate > 0`, or path/tag match — its fuel rows and any `onTick`; the slice-26 skim's row is
-a guess until re-gated, as frosty's was). Gate first per part at `11cd443` (SLOT-only — no
-fuel-fluid declared-keys check), then TDD red. The in-game assertion would seed two of the
-gated fuel item, prime the bar full under tick freeze, step one tick, and assert from the
-parsed `info` line plus `data get block` that the slot fell by one (2 -> 1), the buffer rose
-by exactly the gated rate and the bar reads burn-time minus one; a non-fuel or empty slot
-leaves buffer, slot and bar untouched at the gated fallback rate (stated from the artefact,
-with the dead-row check frosty taught); `SELFTEST=death` inverts the expected buffer delta.
+**The Firework mycelial tier** (`industrialforegoing:mycelial_firework`) — gap 9 narrowed by
+slice 34 to the other seven tiers, and the fourteenth in `IMycelialGeneratorType.TYPES`, next
+after death. It fits **machines** reusing the SLOT-only generator surfaces (block entity type,
+extract-only buffer, one-slot container, four-way Part, tick) with `FireworkGeneratorType`'s
+table (fields to re-gate at `ce2852db` in the slice: its slot predicate's FORM — exact item,
+`calculate > 0`, or path/tag match — its fuel rows, any crafting-remainder branch for rocket
+items, the fallback, and any `onTick`; the slice-26 skim's row is a guess until re-gated, as
+frosty's and death's were). Gate first per part at `11cd443` (SLOT-only — no fuel-fluid
+declared-keys check), then TDD red. The in-game assertion would seed two of the gated fuel
+item, prime the bar full under tick freeze, step one tick, and assert from the parsed `info`
+line plus `data get block` that the slot fell by one (2 -> 1), the buffer rose by exactly the
+gated rate and the bar reads burn-time minus one; a non-fuel or empty slot leaves buffer, slot
+and bar untouched at the gated fallback rate (stated from the artefact, with the dead-row
+check frosty taught); `SELFTEST=firework` inverts the expected buffer delta.
 (Slimey, the second tier in `TYPES`, still waits on deviation 108's undeclared milk fluid
 key; untouched.)
 

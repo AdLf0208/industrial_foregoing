@@ -386,6 +386,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the death mycelial generator (BBB/BCB/RMR, rotten flesh, a bone, an advanced frame and redstone)",
+        "industrialforegoing:mycelial_death",
+        1,
+        [
+            ("minecraft:rotten_flesh", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:bone", 1, ["104"]),
+            ("industrialforegoing:machine_frame_advanced", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 
