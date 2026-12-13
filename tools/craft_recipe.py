@@ -353,6 +353,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the halitosis mycelial generator (BBB/BCB/RMR, purpur blocks, an end rod, a supreme frame and redstone)",
+        "industrialforegoing:mycelial_halitosis",
+        1,
+        [
+            ("minecraft:purpur_block", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:end_rod", 1, ["104"]),
+            ("industrialforegoing:machine_frame_supreme", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 

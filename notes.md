@@ -5135,20 +5135,180 @@ slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in 
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 30 — the frosty mycelial generator: `writing-plans` for SLICE-30-PLAN.md; `test-driven-development` for the 15 red pure rules, 4 red glue tests, the census and carried-content reds before any implementation; `systematic-debugging` for the forwarded `fmt --check` and forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), and for re-gating the slice-26 skim's frosty row against the fields at `ce2852db` (blue ice 3,600t not 7,200t; empty-slot fallback 80 not `calculate`'s unreachable 160); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-fourth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the present-but-unused slowness surfaces recorded as deviation 118); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+## Slice 31 — the Halitosis Mycelial Generator (0.2.30, 2026-12-13, SDK 11cd443)
+
+**The slice: gap 9's halitosis tier** — the ninth of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after frosty (slice 30). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a one-slot fuel container, a server tick and a
+four-way placement Part — no tank (SLOT-only), no renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-halitosis-slice31.log`
+
+Upstream at `ce2852db` (scratch clone read, then deleted; no Java copied); the table was
+re-gated from the fields, not inherited from slice 30's Next-slice prose — and the brief's
+expected dragon_breath row is **verified** from `calculate`, not assumed (the slice-26 skim's
+12000t@40 is correct here):
+
+- `HalitosisGeneratorType`: inputs `[SLOT]` only; slot predicate `(stack, slot) ->
+  stack.getItem() == Items.DRAGON_BREATH` (a single exact item — unlike frosty's
+  `calculate > 0`); `calculate` is unconditional `Pair.of(10 * 60 * 20, 40)` = 12,000 ticks
+  at 40 FE/t, so the predicate is what restricts the slot; `getTimeAndPowerGeneration`
+  copies the stack and `shrink(1)`s — no crafting-remainder branch; an empty slot is
+  `Pair.of(0, 80)`, so the failed-start fallback rate is exactly **80 FE/t**; slot size 64.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`.
+- `MycelialGeneratorBlock`: `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `B` purpur blocks, `C` end rods, `M` machine frame supreme.
+- SLOT-only tier, so **no fuel-fluid declared-keys check applies** and no tank is declared.
+- Pin surfaces per part at `11cd443` — item identity via `Host::item_key` + `ItemKey`
+  equality (slices 28/29/30 precedent), `ItemStack::shrink`, BE type, `block_energy`,
+  `block_container`, four-way Part, tick Part, item carry, harness commands — all present;
+  `item_crafting_remainder` is present but unused by this tier (upstream shrinks plainly).
+  The tier has **no `onTick` override** (the interface default is empty), so there is no
+  aura deviation for this tier — stated in the gate log, not dropped. No `blocked(<symbol>)`.
+
+### TDD, in order (all red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/halitosis.rs`, bodies `todo!()`): `sdk-test-red-slice31.log` — **542 passed,
+  12 failed**, every failure `not yet implemented`.
+- Glue (`src/halitosisnet.rs`), census and carried-content tests:
+  `sdk-test-red-slice31-glue.log` — **553 passed, 6 failed** (3 glue `todo!()`, the
+  declared-id census naming `mycelial_halitosis` only on the right side, the carried test
+  reading a missing declaration, and one pure test whose drain-less 480,000 FE burn hit the
+  smart gate at capacity — corrected to drain as neighbours would; see below).
+
+Green: **559 passed, 0 failed** (540 before + 14 pure + 4 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean (one scoped-local apply, below); `tools/verify_content.py`
+**621 content files OK** on tree and package, plus selftests catching a dropped declaration
+and a wrong recipe pattern. `src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-30 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 559 passed, 0 failed (`ladder-test-slice31.log`) |
+| fmt | forwarded `fmt --check` failed on the new code (logged); applied scoped-local for the **fmt step only** (`BUILD_LOCAL=1`, `ladder-fmt-apply-slice31.log`), then forwarded `--check` clean (`ladder-fmt-slice31b.log`) |
+| clippy | forwarded `check` | first run failed on clippy's `single_element_loop` over the one-item fuel list (logged, `ladder-clippy-slice31.log` overwritten by the clean rerun); the glue's single fuel lookup is unrolled, then 0 warnings |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 643,928 B (`ladder-build-slice31.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.30 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice31.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice31.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice31.log`) |
+| verify_content (package) | local python | 621 content files OK, tree + package + selftest |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice31.log`); `libindustrialforegoing.so` carries the halitosis tier |
+| e2e (first attempt) | forwarded `e2e` | failed at the e2e step itself — `CTL is unset` on the far box (logged, `e2e-slice31-default-forwarded.log`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26/27/28/29/30. One scoped-local attempt with a wrong script path (`tools/e2e.sh` from the campaign root, `EXIT:127`) is kept as `e2e-slice31-default-pathflake.log`; the rerun with the port path is the default leg |
+
+No other forwarded step failed, so no other scoped-local retry was needed. Scoped steps,
+exactly: **fmt apply** and the **e2e game legs**.
+
+### In game — phase EC (same default run as EB, EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice31-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Halitosis Generator at [492, 101, 0]: 40/100000 FE, progress 11999/12000, rate 40 FE/t, facing west, input minecraft:dragon_breath, t=15606
+  items: 492, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:dragon_breath"}]
+  one operation: dragon_breath 2 -> 1, buffer 0 -> 40 FE, progress 11999/12000
+  Halitosis Generator at [496, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=15634
+  items: 496, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  Halitosis Generator at [500, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input empty, t=15667
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+The saved slot is read back with `data get block … Items` in the leg (2 -> 1 dragon's breath).
+EB stayed green in the same run, as did EA (`gunpowder 2 -> 1, buffer 0 -> 160 FE, progress 399/400`), DZ
+(`ender pearl 2 -> 1, buffer 0 -> 40 FE, progress 1599/1600`), DY (coal 2 -> 1,
+buffer 0 -> 80 FE, progress 1599/1600), DX (`lava 1000 -> 750 mB, buffer 0 -> 50 FE,
+progress 499/500`) and DW (`raw_ore_meat 4000 -> 0 mB, fermented_ore_meat 0 -> 8000 mB,
+buffer 40 -> 0 FE`), and the halitosis recipe's craft case in phase K
+(`mycelial_halitosis x1` from five purpur blocks, an end rod, the supreme frame and two redstone, every
+ingredient consumed; 27 shaped recipes crafted in that run).
+
+Counterfactual: `SELFTEST=halitosis` inverts EC's expected buffer rise to 41 FE —
+
+```
+FAIL: the buffer one generating tick raises (the artefacts 40 FE/t dragon_breath rate) is 40, expected 41
+EXIT:1
+```
+
+(`e2e-slice31-selftest-halitosis.log`), the FAIL verdict directly above `EXIT:1` (the audit
+slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in `bar()` kept).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_halitosis` (block + item) | `tested` — EC places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — EC: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — EC reads 0 → 40 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot fuel container, predicate exact dragon's breath | `tested` — EC dragon_breath leg consumes one of two; the stone leg leaves stone ×3 and the buffer untouched (saved `Items` read back both times) |
+| burn start: one item for 12,000 ticks at 40 FE/t | `tested` — EC primed tick reads progress 11999/12000 at rate 40; a full burn runs 12,000 generating ticks `unit-tested` with the buffer drained as neighbours would (the burn's 480,000 FE exceeds one bufferful) |
+| shrink-only consumption (no crafting remainder) | `tested` by construction — upstream `HalitosisGeneratorType` shrinks by one with no remainder branch; the glue's `stack.shrink(1)` is the whole rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — EC non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_halitosis x1` from five purpur blocks, an end rod, `#industrialforegoing:machine_frame/supreme` and redstone, consuming every ingredient |
+| `onTick` | `not applicable` — `HalitosisGeneratorType` does not override the interface's empty default (gate log); nothing to port |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 120 (as 105/110/112/114/117) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other ten mycelial tiers | `not ported` — gap 9 narrowed to them; the slice-26 gate log lists each tier's fuel and rate |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+119. **The slot predicate is enforced at burn start.** As deviations 109/111/113/116: upstream's
+    literal `canStart` counts any stacked item (`count > 0`) and its slot filter
+    (exact dragon's breath) is what keeps a non-fuel out; a stone that reached the slot by another
+    path would be shrunk for a 12,000-tick burn at 40 FE/t, since `calculate` never looks at the
+    item. This port instead requires the fuel row to start (`Machine::can_start`), so a bypassed
+    non-fuel is left in the slot untouched and the failed start takes the empty-slot fallback
+    `Pair.of(0, 80)` — the behaviour the brief's counterfactual asserts. A user notices nothing
+    in normal play.
+120. **No neighbour FE push.** As deviations 105/110/112/114/117: the buffer is declared
+    extract-only on every face but the tick does not push into neighbouring storages.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.30` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **643,928 B**, 679 entries, no packed `Cargo.lock` |
+| SHA-256 | `1424625baa1ca0873cd3c112503e61238a5d61d40799988877965fb5edc6582d` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.30 update
+
+> Adds the **Halitosis Mycelial Generator** (`industrialforegoing:mycelial_halitosis`), the ninth
+> tier of the sixteen mycelial generators and a SLOT-only sibling of slice 30's frosty tier: a
+> four-way generator with a 100,000 FE buffer it fills (nothing may be pushed into it) and one
+> fuel slot whose predicate is the single exact item dragon's breath. That item burns for
+> 12,000 ticks at 40 FE a tick, shrinking one fuel item at burn start. Proven in game: seeded
+> with two dragon breath and a primed full bar, one tick shows the saved slot at one dragon's
+> breath, the buffer at exactly 40 FE and the bar at 11999 of 12000; a stone in the slot or an
+> empty slot leaves buffer and slot untouched at the 80 FE/t fallback rate; and its shaped
+> recipe (purpur blocks, an end rod, the supreme frame, redstone) crafts in the table. The
+> other ten tiers are not ported. `src/runtime.rs` is unchanged, byte for byte; the new pure
+> rules live in `src/halitosis.rs` and the glue in `src/halitosisnet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.30 to the retained MR
+> is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 31 — the halitosis mycelial generator: `writing-plans` for SLICE-31-PLAN.md; `test-driven-development` for the 12 red pure rules, 3 red glue tests, the census and carried-content reds before any implementation; `systematic-debugging` for the forwarded `fmt --check`, clippy `single_element_loop` and forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), for re-gating the slice-26 skim's halitosis row against the fields at `ce2852db` (12000t@40 verified; predicate is the exact dragon_breath item, not `calculate > 0`; no `onTick` override), and for the drain-less full-burn test that hit the smart gate at capacity (480,000 FE of burn against a 100,000 FE buffer — neighbours drain it in play, the test now drains per tick); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-fifth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the absent `onTick` stated rather than carried as a deviation); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
+
 ## Next slice
 
-**The Halitosis mycelial tier** (`industrialforegoing:mycelial_halitosis`) — gap 9 narrowed by
-slice 30 to the other eleven tiers. It fits **machines** reusing the SLOT-only generator surfaces
+**The Pink mycelial tier** (`industrialforegoing:mycelial_pink`) — gap 9 narrowed by
+slice 31 to the other ten tiers. It fits **machines** reusing the SLOT-only generator surfaces
 (block entity type, extract-only buffer, one-slot container, four-way Part, tick) with
-`HalitosisGeneratorType`'s table (the slice-26 skim lists dragon_breath 12000t@40 — fields to
-re-gate at `ce2852db` in the slice, including its slot predicate, its recipe ingredients, its
-fallback pair and any `onTick`). Gate first per part at `11cd443` (SLOT-only — no fuel-fluid
-declared-keys check), then TDD red. The in-game assertion would seed two dragon breath, prime the
-bar full under tick freeze, step one tick, and assert from the parsed `info` line plus
-`data get block` that the slot fell by one (2 -> 1), the buffer rose by exactly 40 FE and the bar
-reads 11999/12000; a non-fuel or empty slot leaves buffer, slot and bar untouched;
-`SELFTEST=halitosis` inverts the expected buffer delta. (Slimey, the second tier in `TYPES`,
-still waits on deviation 108's undeclared milk fluid key.)
+`PinkGeneratorType`'s table (the slice-26 skim lists any item whose path contains "pink" at
+69t@135 — fields to re-gate at `ce2852db` in the slice, including its slot predicate — a path
+substring, not an exact-id list — its recipe ingredients, its fallback pair and any `onTick`).
+Gate first per part at `11cd443` (SLOT-only — no fuel-fluid declared-keys check), then TDD red.
+The in-game assertion would seed two of the gated pink-path fuel item, prime the bar full under
+tick freeze, step one tick, and assert from the parsed `info` line plus `data get block` that
+the slot fell by one (2 -> 1), the buffer rose by exactly the gated rate and the bar reads
+burn-time minus one; a non-fuel or empty slot leaves buffer, slot and bar untouched at the
+gated fallback rate; `SELFTEST=pink` inverts the expected buffer delta. (Slimey, the second
+tier in `TYPES`, still waits on deviation 108's undeclared milk fluid key.)
 
 ## Skills
 
