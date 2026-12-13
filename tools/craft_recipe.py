@@ -320,6 +320,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the ender mycelial generator (BBB/BCB/RMR, ender pearls, an ender eye, an advanced frame and redstone)",
+        "industrialforegoing:mycelial_ender",
+        1,
+        [
+            ("minecraft:ender_pearl", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:ender_eye", 1, ["104"]),
+            ("industrialforegoing:machine_frame_advanced", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 

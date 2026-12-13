@@ -4633,21 +4633,174 @@ One harness flake, kept and re-run unchanged: the pre-existing phase-C condensat
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 27 — the furnace mycelial generator: `writing-plans` for SLICE-27-PLAN.md; `test-driven-development` for the 11 red pure rules, 4 red glue tests, the census and carried-content reds before any implementation; `systematic-debugging` for the fits build-name refusals (forwarded `--build 11cd443` short hash and `--build nightly` both refused by the remote index; the full pin hash fits forwarded), the phase-C condensation flake kept as a named log with no assertion weakened, and the frozen-read design reused from DX; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-first pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+
+## Slice 28 — the Ender Mycelial Generator (0.2.27, 2026-12-13, SDK 11cd443)
+
+**The slice: gap 9's ender tier** — the sixth of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after furnace (slice 27). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a one-slot fuel container, a server tick and a
+four-way placement Part — no tank (SLOT-only), no renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-ender-slice28.log`
+
+Upstream at `ce2852db` (scratch clone read, then deleted; no Java copied); the two-row table
+was re-gated from the fields, not inherited from slice 27's Next-slice prose:
+
+- `EnderGeneratorType`: inputs `[SLOT]` only; slot predicate exact item identity,
+  `stack.getItem() == ENDER_PEARL || stack.getItem() == ENDER_EYE`; `calculate` returns
+  `Pair.of(80 * 20, 40)` for a pearl (1,600 ticks at 40 FE/t) and `Pair.of(160 * 20, 80)`
+  for an eye (3,200 ticks at 80 FE/t); `getTimeAndPowerGeneration` copies the stack and
+  `shrink(1)`s — no crafting-remainder branch, and the eye leaves nothing behind; empty
+  slot `Pair.of(0, 80)`; slot size 64.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`.
+- `MycelialGeneratorBlock`: `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `B` ender pearls, `C` an ender eye, `M` machine frame advanced.
+- SLOT-only tier, so **no fuel-fluid declared-keys check applies** and no tank is declared.
+- Pin surfaces per part at `11cd443` — item identity via `Host::item_key` + `ItemKey`
+  equality (the glue's first draft reached for the hidden `KeysBackend::item_key_id` and
+  the compiler refused it; corrected to the port's `item_key` precedent), `ItemStack::shrink`,
+  BE type, `block_energy`, `block_container`, four-way Part, tick Part, item carry, harness
+  commands — all present; `item_crafting_remainder` is present but unused by this tier
+  (upstream shrinks plainly). No `blocked(<symbol>)`.
+
+### TDD, in order (all red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/ender.rs`, bodies `todo!()`): `sdk-test-red-slice28.log` — **480 passed,
+  13 failed**, every failure `not yet implemented`.
+- Glue (`src/endernet.rs`), census and carried-content tests:
+  `sdk-test-red-slice28-glue.log` — **487 passed, 11 failed** (4 glue `todo!()`, the
+  declared-id census naming `mycelial_ender` only on the right side, the carried test
+  reading a missing declaration, and 5 collateral `todo!()` panics through the shared
+  part-install test).
+
+Green: **498 passed, 0 failed** (478 before + 15 pure + 4 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean (one scoped-local apply, below); `tools/verify_content.py`
+**591 content files OK** on tree and package, plus selftests catching a dropped declaration
+and a wrong recipe pattern. `src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-27 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 498 passed, 0 failed (`ladder-test-slice28.log`) |
+| fmt | forwarded `fmt --check` failed on the new code (logged); applied scoped-local for the **fmt step only** (`BUILD_LOCAL=1`, `ladder-fmt-apply-slice28.log`), then forwarded `--check` clean (`ladder-fmt-slice28b.log`, `FMT-CLEAN`) |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice28.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 604,297 B (`ladder-build-slice28.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.27 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice28.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice28.log`; no short/nightly spelling was needed) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice28.log`) |
+| verify_content (package) | local python | 591 content files OK |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice28.log`) |
+| e2e (first attempt) | forwarded `e2e` | failed at the e2e step itself — `CTL is unset` on the far box (logged, `e2e-slice28-default-forwarded.log`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26/27 |
+
+No other forwarded step failed, so no other scoped-local retry was needed. Scoped steps,
+exactly: **fmt apply** and the **e2e game legs**.
+
+### In game — phase DZ (same default run as DW, DX, DY and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice28-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Ender Generator at [452, 101, 0]: 40/100000 FE, progress 1599/1600, rate 40 FE/t, facing west, input minecraft:ender_pearl, t=13136
+  items: 452, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:ender_pearl"}]
+  one operation: ender pearl 2 -> 1, buffer 0 -> 40 FE, progress 1599/1600
+  Ender Generator at [456, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=13166
+  items: 456, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  Ender Generator at [460, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input empty, t=13199
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+DW stayed green in the same run (`raw_ore_meat 4000 -> 0 mB, fermented_ore_meat 0 -> 8000 mB,
+buffer 40 -> 0 FE`), as did DX (`lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500`),
+DY (coal 2 -> 1, buffer 0 -> 80 FE, progress 1599/1600) and the ender recipe's craft case in
+phase K (`mycelial_ender x1` from five ender pearls, an ender eye, the advanced frame and
+two redstone, every ingredient consumed).
+
+Counterfactual: `SELFTEST=ender` inverts DZ's expected buffer rise to 41 FE —
+`FAIL: the buffer one generating tick raises (the artefacts 40 FE/t pearl rate) is 40, expected 41`
+(`e2e-slice28-selftest-ender.log`), the FAIL verdict directly above `EXIT:1` (the audit
+slice's `fail()` ordering preserved untouched).
+
+Two harness flakes, kept and re-run unchanged: a plant-fertilizer crop grew naturally on the
+first default attempt (`the no-fertilizer crop's age is 1, expected 0`,
+`e2e-slice28-default-flake-dn.log`; the second attempt is the green default above), and the
+pre-existing phase-C condensation race (`the sources is 2, expected 1`, recorded since
+slice 16) on the first selftest attempt (`e2e-slice28-selftest-ender-flake-c.log`). No
+assertion was weakened anywhere.
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_ender` (block + item) | `tested` — DZ places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — DZ: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — DZ reads 0 → 40 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot fuel container, predicate exact pearl/eye identity | `tested` — DZ pearl leg consumes one of two; the stone leg leaves stone ×3 and the buffer untouched (saved `Items` read back both times) |
+| burn start: one item for its table ticks at its table rate | `tested` — DZ primed tick reads progress 1599/1600 at rate 40 for a pearl (1,600 ticks); the eye row (3,200 ticks at 80 FE/t) is `unit-tested` (`a_primed_full_bar_consumes_one_eye_and_generates_at_eighty`) |
+| shrink-only consumption (no crafting remainder) | `tested` by construction — upstream `EnderGeneratorType` shrinks by one with no remainder branch, and neither fuel item has one; the glue's `stack.shrink(1)` is the whole rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — DZ non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_ender x1` from five ender pearls, an ender eye, `#industrialforegoing:machine_frame/advanced` and redstone, consuming every ingredient |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 112 (as 105/110) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other thirteen mycelial tiers | `not ported` — gap 9 narrowed to them; the slice-26 gate log lists each tier's fuel and rate |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+111. **The slot predicate is enforced at burn start.** Upstream's literal `canStart` counts any
+    stacked item (`count > 0`) and its slot filter is what keeps a non-fuel out; a stone that
+    reached the slot by another path would be shrunk for a zero-tick burn. This port instead
+    requires a fuel row (pearl or eye) to start (`Machine::can_start`), so a bypassed non-fuel
+    is left in the slot untouched — the behaviour the brief's counterfactual asserts, and the
+    one the upstream filter exists to guarantee. A user notices nothing in normal play.
+112. **No neighbour FE push.** As deviations 105/110: the buffer is declared extract-only on
+    every face but the tick does not push into neighbouring storages.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.27` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **604,297 B**, 643 entries, no packed `Cargo.lock` |
+| SHA-256 | `a66a8688a75e2224d7fc41ba95533b3e3bcffcc94eab652aa1bd922a02a41633` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.27 update
+
+> Adds the **Ender Mycelial Generator** (`industrialforegoing:mycelial_ender`), the sixth tier
+> of the sixteen mycelial generators and a SLOT-only sibling of slice 27's furnace tier: a
+> four-way generator with a 100,000 FE buffer it fills (nothing may be pushed into it) and one
+> fuel slot whose predicate is exact item identity. Its two-row table burns an ender pearl for
+> 1,600 ticks at 40 FE a tick and an ender eye for 3,200 ticks at 80 FE a tick, shrinking one
+> fuel item at burn start. Proven in game: seeded with two ender pearls and a primed full bar,
+> one tick shows the saved slot at one pearl, the buffer at exactly 40 FE and the bar at 1599
+> of 1600; a stone in the slot or an empty slot leaves buffer and slot untouched; and its
+> shaped recipe (ender pearls, an ender eye, the advanced frame, redstone) crafts in the
+> table. The other thirteen tiers are not ported. `src/runtime.rs` is unchanged, byte for
+> byte; the new pure rules live in `src/ender.rs` and the glue in `src/endernet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.27 to the retained MR
+> (#2049) is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 28 — the ender mycelial generator: `writing-plans` for SLICE-28-PLAN.md; `test-driven-development` for the 13 red pure rules, 4 red glue tests, the census and carried-content reds before any implementation; `systematic-debugging` for the hidden `KeysBackend::item_key_id` compile refusal (corrected to the port's `Host::item_key` precedent), the forwarded `fmt --check` and forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), and the two pre-existing harness flakes kept as named logs with no assertion weakened; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-second pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Ender mycelial tier** (`industrialforegoing:mycelial_ender`) — gap 9 narrowed by slice 27
-to the other fourteen tiers. It fits **machines** reusing slice 27's SLOT-only generator
-surfaces (block entity type, extract-only buffer, one-slot container, four-way Part, tick) with
-a two-row fuel table instead of a burn-time lookup: an ender pearl burns 1600 ticks at 40 FE/t
-and an ender eye 3200 ticks at 80 FE/t (fields to re-gate at `ce2852db` in
-`EnderGeneratorType`, including its slot predicate, recipe ingredients and whether the eye
-leaves anything behind). Gate first per part at `11cd443` (SLOT-only — no fuel-fluid
-declared-keys check; the new surface is only the item-id predicate in glue), then TDD red. The
-in-game assertion would seed one ender pearl, prime the bar full under tick freeze, step one
-tick, and assert from the parsed `info` line plus `data get block` that the slot fell by one,
-the buffer rose by exactly 40 FE and the bar reads 1599/1600; a non-fuel or empty slot leaves
-buffer, slot and bar untouched; `SELFTEST=ender` inverts the expected buffer delta. (The
-second tier in `TYPES`, slimey, still waits on deviation 108's undeclared milk fluid key.)
+**The Explosive mycelial tier** (`industrialforegoing:mycelial_explosive`) — gap 9 narrowed by
+slice 28 to the other thirteen tiers. It fits **machines** reusing the SLOT-only generator
+surfaces (block entity type, extract-only buffer, one-slot container, four-way Part, tick)
+with the same two-row shape as ender but one rate: TNT burns 3,200 ticks at 160 FE/t and
+gunpowder 400 ticks at 160 FE/t (fields to re-gate at `ce2852db` in `ExplosiveGeneratorType`,
+including its slot predicate, recipe ingredients and fallback pair). Gate first per part at
+`11cd443` (SLOT-only — no fuel-fluid declared-keys check), then TDD red. The in-game assertion
+would seed two gunpowder, prime the bar full under tick freeze, step one tick, and assert from
+the parsed `info` line plus `data get block` that the slot fell by one (2 -> 1), the buffer
+rose by exactly 160 FE and the bar reads 399/400; a non-fuel or empty slot leaves buffer, slot
+and bar untouched; `SELFTEST=explosive` inverts the expected buffer delta. (Slimey, the second
+tier in `TYPES`, still waits on deviation 108's undeclared milk fluid key.)
+
 
 
 ## Skills
