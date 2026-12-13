@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "minecraft:pink_dye",
+    "C": "minecraft:pink_wool",
+    "M": "#industrialforegoing:machine_frame/simple",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "BBB",
+    "BCB",
+    "RMR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:mycelial_pink"
+  },
+  "type": "minecraft:crafting_shaped"
+}

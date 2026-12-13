@@ -5294,21 +5294,190 @@ slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 31 — the halitosis mycelial generator: `writing-plans` for SLICE-31-PLAN.md; `test-driven-development` for the 12 red pure rules, 3 red glue tests, the census and carried-content reds before any implementation; `systematic-debugging` for the forwarded `fmt --check`, clippy `single_element_loop` and forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), for re-gating the slice-26 skim's halitosis row against the fields at `ce2852db` (12000t@40 verified; predicate is the exact dragon_breath item, not `calculate > 0`; no `onTick` override), and for the drain-less full-burn test that hit the smart gate at capacity (480,000 FE of burn against a 100,000 FE buffer — neighbours drain it in play, the test now drains per tick); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-fifth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the absent `onTick` stated rather than carried as a deviation); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
 
+
+## Slice 32 — the Pink Mycelial Generator (0.2.31, 2026-12-13, SDK 11cd443)
+
+**The slice: gap 9's pink tier** — the eleventh of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after halitosis (slice 31). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a one-slot fuel container, a server tick and a
+four-way placement Part — no tank (SLOT-only), no renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-pink-slice32.log`
+
+Upstream at `ce2852db` (scratch clone read, then deleted; no Java copied); the table was
+re-gated from the fields, not inherited from slice 31's Next-slice prose — and the brief's
+expected skim is **verified** from the fields (the slice-26 skim's 69t@135 is correct here):
+
+- `PinkGeneratorType`: inputs `[SLOT]` only; slot predicate `(stack, integer) ->
+  BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().contains("pink")` — a registry-path
+  **substring**, neither halitosis's single exact item nor frosty's `calculate > 0`;
+  `calculate` is unconditional `Pair.of(69, 135)` = 69 ticks at 135 FE/t, so the predicate is
+  what restricts the slot; `getTimeAndPowerGeneration` copies the stack and `shrink(1)`s — no
+  crafting-remainder branch; an empty slot is `Pair.of(0, 80)`, so the failed-start fallback
+  rate is exactly **80 FE/t**; slot size 64. Dead-row check (the frosty lesson): `calculate`
+  never returns a zero duration, so there is no unreachable row — every pink-path item burns
+  the same non-zero pair.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`.
+- `MycelialGeneratorBlock`: `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `B` `#c:dyes/pink`, `C` pink wool, `M` machine frame simple (jar recipe
+  agrees; the port carries the tag's vanilla fallback `minecraft:pink_dye`, as slice 2's
+  recipe repair established).
+- SLOT-only tier, so **no fuel-fluid declared-keys check applies** and no tank is declared.
+  Slimey untouched (deviation 108).
+- Pin surfaces per part at `11cd443` — item identity via `Host::item_key` + `ItemKey`
+  equality over the known pink-path candidates (the pin has no reverse key->id read; see
+  deviation 122), `ItemStack::shrink`, BE type, `block_energy`, `block_container`, four-way
+  Part, tick Part, item carry, harness commands — all present; `item_crafting_remainder` is
+  present but unused by this tier (upstream shrinks plainly). The tier has **no `onTick`
+  override** (the interface default is empty), so there is no aura deviation for this tier —
+  stated in the gate log, not dropped. No `blocked(<symbol>)`;
+
+### TDD, in order (red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/pink.rs`, bodies `todo!()`): `sdk-test-red-slice32.log` — **4 passed,
+  12 failed** (pink-filtered run), every failure `not yet implemented`.
+
+Green: **580 passed, 0 failed** (559 before + 16 pure + 4 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean (one scoped-local apply, below); `tools/verify_content.py`
+**631 content files OK** on tree and package, plus selftests. `src/runtime.rs` is
+byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-31 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 580 passed, 0 failed (`ladder-test-slice32.log`) |
+| fmt | forwarded `fmt --check` failed on the new code (logged); applied scoped-local for the **fmt step only** (`BUILD_LOCAL=1`, `ladder-fmt-apply-slice32.log`), then forwarded `--check` clean (`ladder-fmt-slice32b.log`) |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice32.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 657,159 B (`ladder-build-slice32.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.31 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice32.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice32.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice32.log`) |
+| verify_content (package) | local python | 631 content files OK, tree + package + selftest |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice32.log`); `libindustrialforegoing.so` carries `Pink Generator` / `mycelial_pink` |
+| e2e (first attempt) | forwarded `e2e` | failed at the e2e step itself on the far box (logged, `e2e-slice32-default-forwarded.log`, `EXIT:127`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26–31. One scoped-local attempt failed on the cloned parser's stale `HA_` variable prefix (`e2e-slice32-default-parserflake.log`, kept as a named flake; the parser's prefix is fixed to `PK_` and its output re-verified before the rerun — no assertion weakened) |
+
+No other forwarded step failed, so no other scoped-local retry was needed. Scoped steps,
+exactly: **fmt apply** and the **e2e game legs**.
+
+### In game — phase ED (same default run as EC, EB, EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice32-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Pink Generator at [504, 101, 0]: 135/100000 FE, progress 68/69, rate 135 FE/t, facing west, input minecraft:pink_dye, t=14932
+  items: 504, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:pink_dye"}]
+  one operation: pink_dye 2 -> 1, buffer 0 -> 135 FE, progress 68/69
+  Pink Generator at [508, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=14964
+  items: 508, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  Pink Generator at [512, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input empty, t=15005
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+The saved slot is read back with `data get block … Items` in the leg (2 -> 1 pink dye).
+EC stayed green in the same run, as did EB, EA (`gunpowder 2 -> 1, buffer 0 -> 160 FE,
+progress 399/400`), DZ (`ender pearl 2 -> 1, buffer 0 -> 40 FE, progress 1599/1600`), DY
+(coal 2 -> 1, buffer 0 -> 80 FE, progress 1599/1600), DX (`lava 1000 -> 750 mB, buffer
+0 -> 50 FE, progress 499/500`) and DW (`raw_ore_meat 4000 -> 0 mB, fermented_ore_meat
+0 -> 8000 mB, buffer 40 -> 0 FE`), and the pink recipe's craft case in phase K
+(`mycelial_pink x1` from five pink dye, pink wool, the simple frame and two redstone, every
+ingredient consumed; 28 shaped recipes crafted in that run).
+
+Counterfactual: `SELFTEST=pink` inverts ED's expected buffer rise to 136 FE —
+
+```
+FAIL: the buffer one generating tick raises (the artefacts 135 FE/t pink_dye rate) is 135, expected 136
+EXIT:1
+```
+
+(`e2e-slice32-selftest-pink.log`), the FAIL verdict directly above `EXIT:1` (the audit
+slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in `bar()` kept).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_pink` (block + item) | `tested` — ED places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — ED: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — ED reads 0 → 135 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot fuel container, predicate path contains "pink" | `tested` — ED pink_dye leg consumes one of two; the stone leg leaves stone ×3 and the buffer untouched (saved `Items` read back both times) |
+| burn start: one item for 69 ticks at 135 FE/t | `tested` — ED primed tick reads progress 68/69 at rate 135; a full burn runs 69 generating ticks `unit-tested` |
+| shrink-only consumption (no crafting remainder) | `tested` by construction — upstream `PinkGeneratorType` shrinks by one with no remainder branch; the glue's `stack.shrink(1)` is the whole rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — ED non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| any pink-path item from another mod beyond the candidate list | `not ported` — deviation 122 (no reverse key->id read at the pin) |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_pink x1` from five pink dye, pink wool, `#industrialforegoing:machine_frame/simple` and redstone, consuming every ingredient |
+| `onTick` | `not applicable` — `PinkGeneratorType` does not override the interface's empty default (gate log); nothing to port |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 123 (as 105/110/112/114/117/120) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other nine mycelial tiers | `not ported` — gap 9 narrowed to them; the slice-26 gate log lists each tier's fuel and rate |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+121. **The slot predicate is enforced at burn start.** As deviations 109/111/113/116/119:
+    upstream's literal `canStart` counts any stacked item (`count > 0`) and its slot filter
+    (path contains "pink") is what keeps a non-fuel out; a stone that reached the slot by another
+    path would be shrunk for a 69-tick burn at 135 FE/t, since `calculate` never looks at the
+    item. This port instead requires the fuel row to start (`Machine::can_start`), so a bypassed
+    non-fuel is left in the slot untouched and the failed start takes the empty-slot fallback
+    `Pair.of(0, 80)` — the behaviour the brief's counterfactual asserts, stated exactly (the
+    fallback rate is the artefact's 80, not `calculate`'s 135). A user notices nothing in
+    normal play.
+122. **The pink-path predicate is resolved over a candidate list.** Upstream admits *any*
+    registered item whose path contains "pink"; the pin's `ItemKey` is opaque and offers no
+    reverse key->id read, so the glue resolves the known vanilla and this package's pink-path
+    ids (`pink::CANDIDATE_IDS`, every one admitted by the pure predicate) through
+    `Host::item_key` and compares. A pink-path item added by another mod and not in that list
+    is not reachable through the glue — a stated narrowing, not a silent one.
+123. **No neighbour FE push.** As deviations 105/110/112/114/117/120: the buffer is declared
+    extract-only on every face but the tick does not push into neighbouring storages.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.31` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **657,159 B**, 691 entries, no packed `Cargo.lock` |
+| SHA-256 | `a213afe4c36cb5848564aba5c1c4507d0de48618a1177431125f313a170c6dd0` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.31 update
+
+> Adds the **Pink Mycelial Generator** (`industrialforegoing:mycelial_pink`), the eleventh
+> tier of the sixteen mycelial generators and a SLOT-only sibling of slice 31's halitosis
+> tier: a four-way generator with a 100,000 FE buffer it fills (nothing may be pushed into
+> it) and one fuel slot whose predicate is a registry-path substring — any item whose path
+> contains "pink". Such an item burns for 69 ticks at 135 FE a tick, shrinking one fuel item
+> at burn start. Proven in game: seeded with two pink dye and a primed full bar, one tick
+> shows the saved slot at one pink dye, the buffer at exactly 135 FE and the bar at 68 of
+> 69; a stone in the slot or an empty slot leaves buffer and slot untouched at the 80 FE/t
+> fallback rate; and its shaped recipe (five pink dye, pink wool, the simple frame, redstone)
+> crafts in the table. The other nine tiers are not ported. `src/runtime.rs` is unchanged,
+> byte for byte; the new pure rules live in `src/pink.rs` and the glue in `src/pinknet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.31 to the retained MR
+> is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 32 — the pink mycelial generator: `writing-plans` for the ED phase and the pure/glue split cloned from slice 31's halitosis surfaces with the numbers re-gated; `test-driven-development` for the 12 red pure rules (`4 passed, 12 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` and forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), for re-gating the slice-26 skim's pink row against the fields at `ce2852db` (69t@135 verified; predicate is a registry-path substring containing "pink", not an exact item and not `calculate > 0`; `calculate` never returns zero so there is no dead row; no `onTick` override), for the pin's missing reverse key->id read (deviation 122's candidate enumeration, recorded rather than worked around silently), and for the cloned parser's stale `HA_` prefix that failed the first default run at `PK_FACING` (kept as the named flake log, fixed at the parser, output re-verified); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-sixth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the absent `onTick` stated rather than carried as a deviation); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Pink mycelial tier** (`industrialforegoing:mycelial_pink`) — gap 9 narrowed by
-slice 31 to the other ten tiers. It fits **machines** reusing the SLOT-only generator surfaces
-(block entity type, extract-only buffer, one-slot container, four-way Part, tick) with
-`PinkGeneratorType`'s table (the slice-26 skim lists any item whose path contains "pink" at
-69t@135 — fields to re-gate at `ce2852db` in the slice, including its slot predicate — a path
-substring, not an exact-id list — its recipe ingredients, its fallback pair and any `onTick`).
-Gate first per part at `11cd443` (SLOT-only — no fuel-fluid declared-keys check), then TDD red.
-The in-game assertion would seed two of the gated pink-path fuel item, prime the bar full under
-tick freeze, step one tick, and assert from the parsed `info` line plus `data get block` that
-the slot fell by one (2 -> 1), the buffer rose by exactly the gated rate and the bar reads
-burn-time minus one; a non-fuel or empty slot leaves buffer, slot and bar untouched at the
-gated fallback rate; `SELFTEST=pink` inverts the expected buffer delta. (Slimey, the second
-tier in `TYPES`, still waits on deviation 108's undeclared milk fluid key.)
+**The Nether Star mycelial tier** (`industrialforegoing:mycelial_nether_star`) — gap 9
+narrowed by slice 32 to the other nine tiers. It fits **machines** reusing the SLOT-only
+generator surfaces (block entity type, extract-only buffer, one-slot container, four-way
+Part, tick) with `NetherStarGeneratorType`'s table (fields to re-gate at `ce2852db` in the
+slice: its slot predicate's FORM — exact item, `calculate > 0`, or path/tag match — its
+recipe ingredients, its fallback pair and any `onTick`; the slice-26 skim's row is a guess
+until re-gated, as frosty's was). Gate first per part at `11cd443` (SLOT-only — no fuel-fluid
+declared-keys check), then TDD red. The in-game assertion would seed two of the gated fuel
+item, prime the bar full under tick freeze, step one tick, and assert from the parsed `info`
+line plus `data get block` that the slot fell by one (2 -> 1), the buffer rose by exactly the
+gated rate and the bar reads burn-time minus one; a non-fuel or empty slot leaves buffer, slot
+and bar untouched at the gated fallback rate (stated from the artefact, with the dead-row
+check frosty taught); `SELFTEST=netherstar` inverts the expected buffer delta. (Slimey, the
+second tier in `TYPES`, still waits on deviation 108's undeclared milk fluid key; untouched.)
 
 ## Skills
 

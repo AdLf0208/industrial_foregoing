@@ -364,6 +364,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the pink mycelial generator (BBB/BCB/RMR, pink dye, pink wool, a simple frame and redstone)",
+        "industrialforegoing:mycelial_pink",
+        1,
+        [
+            ("minecraft:pink_dye", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:pink_wool", 1, ["104"]),
+            ("industrialforegoing:machine_frame_simple", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 
