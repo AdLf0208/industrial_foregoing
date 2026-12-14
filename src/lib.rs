@@ -77,6 +77,8 @@ pub mod laserdrill;
 pub mod latex;
 pub mod magma;
 pub mod magmanet;
+pub mod meatallurgic;
+pub mod meatallurgicnet;
 pub mod mobcrusher;
 pub mod mobduplicator;
 pub mod mobslaughter;
@@ -305,6 +307,10 @@ impl Hooks for Mod {
         // `calculate > 0` over ten fuels in three rows): its extract-only buffer, one fuel
         // slot and tick. No tank.
         crimednet::declare(r);
+        // The meatallurgic mycelial generator (slice 37, the dual-input tier: 250 mB of meat
+        // plus one c:ingots item per 400-tick 200 FE/t burn): its extract-only buffer,
+        // fill-only tank, one ingot slot and tick.
+        meatallurgicnet::declare(r);
         // Its own recipe type **and** the read-only serializer for it: the game refuses a file
         // whose type has no serializer ("unregistered recipe serializer
         // industrialforegoing:dissolution_chamber", measured in game), and API 36's machine route
@@ -574,6 +580,12 @@ impl Hooks for Mod {
                 crimednet::has_contents(&saved),
                 crimednet::item(),
                 crimednet::carried_patch(&saved),
+            )
+        } else if block == meatallurgicnet::BLOCK {
+            (
+                meatallurgicnet::has_contents(&saved),
+                meatallurgicnet::item(),
+                meatallurgicnet::carried_patch(&saved),
             )
         } else {
             return Flow::Continue;
@@ -849,6 +861,11 @@ impl Hooks for Mod {
         // The crimed mycelial generator (slice 36): its readout and FE/bar setters.
         if current_block(host, pos).as_deref() == Some(crimednet::BLOCK) {
             crimed_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The meatallurgic mycelial generator (slice 37): its readout and FE/bar/fluid setters.
+        if current_block(host, pos).as_deref() == Some(meatallurgicnet::BLOCK) {
+            meatallurgic_command(host, invocation, pos, sub);
             return Flow::Cancel;
         }
         if sub == "fluid" {
@@ -2488,6 +2505,52 @@ fn crimed_command(
     }
 }
 
+/// The meatallurgic mycelial generator's harness commands (`meatallurgicnet`'s readout and
+/// FE/bar/fluid setters). Upstream has no commands; these are the numbers its GUI would show.
+fn meatallurgic_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = meatallurgicnet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::meatallurgic::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => ("ticks", i32::MAX, "ticks of bar", KEY_PROGRESS),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = meatallurgicnet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Meatallurgic Generator at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a meatallurgic generator.")
+                },
+            );
+        }
+        "fluid" => {
+            let (Some(fluid), Some(amount)) =
+                (string(invocation, "fluid"), integer(invocation, "amount"))
+            else {
+                say(host, &usage(sub));
+                return;
+            };
+            meatallurgicnet::set_fluid(host, pos, &qualify_fluid(fluid), amount);
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
 /// The plant gatherer's own harness commands: its readout and the FE and bar setters that let
 /// the in-game leg force exactly one attempt.
 fn plantgather_command(
@@ -3413,6 +3476,7 @@ mod content {
                 "mycelial_death",
                 "mycelial_rocket",
                 "mycelial_crimed",
+                "mycelial_meatallurgic",
             ]
             .map(|id| format!("industrialforegoing:{id}")),
         );
@@ -5699,5 +5763,64 @@ mod content {
             ),
             "the jar's Crimed Mycelial Generator name is missing"
         );
+    }
+
+    #[test]
+    fn the_meatallurgic_generator_is_carried() {
+        let id = "mycelial_meatallurgic";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("mycelial_generator")
+                && model.contains("generator_front_meatallurgic")
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_front_meatallurgic.png"
+                )
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_side_meatallurgic.png"
+                )
+                && has("assets/industrialforegoing/textures/block/generators/generator_side.png"),
+            "{id}'s model chain does not name carried generator textures"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json").contains(
+                "\"block.industrialforegoing.mycelial_meatallurgic\": \"Meatallurgic Mycelial Generator\""
+            ),
+            "the jar's Meatallurgic Mycelial Generator name is missing"
+        );
+        // The slot predicate's tag: this package declares the parent c:ingots the
+        // meatallurgic slot reads (26.3 ships no c tags), with the vanilla ingots.
+        let ingots = read("data/c/tags/item/ingots.json");
+        for ingot in [
+            "minecraft:iron_ingot",
+            "minecraft:gold_ingot",
+            "minecraft:copper_ingot",
+            "minecraft:netherite_ingot",
+        ] {
+            assert!(ingots.contains(ingot), "c:ingots lacks {ingot}");
+        }
     }
 }

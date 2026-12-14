@@ -6202,23 +6202,214 @@ in `bar()` kept).
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 36 — the crimed mycelial generator: `writing-plans` for the FH phase and the pure/glue split cloned from slice 34's death surfaces (the same `calculate > 0` predicate form) with the numbers re-gated; `test-driven-development` for the 14 red pure rules (`3 passed, 14 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure and forwarded e2e failure (each logged, each the only scoped-local retry for its exact step), for re-gating the skim's crimed row against the fields at `ce2852db` (ten fuels in three rows — flora 200@20, shroomlight 200@40, wart blocks 400@40 — not a computed pair; predicate is `calculate > 0`, not an exact item, not component presence, not a path substring; `calculate`'s unknown row is `Pair.of(0, 80)`, unreachable through the predicate and coincident with the empty-slot fallback, so the enforced-predicate difference is shrink-only; no crafting-remainder branch; no `onTick` override), for the two harness defects of this slice kept as named logs (the FH insertion that replaced FG, restored by inverse transform; the incomplete rename that left bare `CMX` in `fw_arena`), and for the phase-C and laser-aim flakes kept as named logs with no assertion weakened; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the thirtieth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the absent `onTick` stated rather than carried as a deviation); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+## Slice 37 — the Meatallurgic Mycelial Generator (0.2.36, 2026-12-14, SDK 11cd443)
+
+**The slice: gap 9's meatallurgic tier** — the sixteenth (last) of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after crimed (slice 36). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a fill-only meat tank, a one-slot ingot container,
+a server tick and a four-way placement Part — the **dual-input** tier, not SLOT-only.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-meatallurgic-slice37.log`
+
+Upstream at `ce2852db4b34af3ab1b9637cff0b327d4bb561d5` (scratch clone read, then deleted; no
+Java copied); the table was re-gated from `MeatallurgicGeneratorType`'s fields (lines 51–117),
+not inherited from the slice-26 skim prose:
+
+- **The block id is `industrialforegoing:mycelial_meatallurgic`**: `getName()` returns
+  `"meatallurgic"`, and the lang ("Meatallurgic Mycelial Generator"), block/item models and
+  textures all say `mycelial_meatallurgic`.
+- **Dual inputs, both required.** `getInputs()` is `[Input.TANK, Input.SLOT]`;
+  `canStart` needs tank amount >= 250 **and** slot count > 0, and
+  `getTimeAndPowerGeneration` repeats that guard, returning `Pair.of(0, 80)` consuming
+  **nothing** from either input when it fails.
+- **Slot predicate FORM is item-tag membership**: `(stack, slot) -> stack.is(Tags.Items.INGOTS)`
+  (line 65) — the `c:ingots` tag, not `calculate > 0` (there is no calculate table), not a
+  single exact item, not component presence, not a path substring. Any ingot-tagged item
+  qualifies and the burn pair does not depend on which ingot it is.
+- **Tank predicate FORM is fluid identity**: `fluid.isSame(ModuleCore.MEAT source fluid)` —
+  `industrialforegoing:meat`, which this package already declares (the dissolution chain's
+  declared keys; the washing factory's meat tank proves a tank can hold it), so the
+  declared-keys check applies and passes; the tank is fill-only, 8,000 mB.
+- **The fuel pair is one fixed row**: `Pair.of(20 * 20, 200)` — 400 ticks at 200 FE/t — taken
+  once for both inputs together: `drainForced(250, EXECUTE)` and `shrink(1)`, **no
+  crafting-remainder branch** (the pin's `item_crafting_remainder` surface is present but
+  unused by this tier). The JEI listing's 100 FE/t (line 107) is catalogue data, not the
+  gameplay field; line 84 governs. Fallback `Pair.of(0, 80)`; slot size 64.
+- `MeatallurgicGeneratorType.onTick` is **not overridden** (the interface default is a no-op) —
+  no aura to scope out, stated here rather than carried as a deviation.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`; `MycelialGeneratorBlock`:
+  `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe `BBB/BCB/RMR` with `B` the
+  `c:ingots` tag, `C` the meat bucket fluid item, `M` machine frame supreme, `R` redstone.
+  The recipe is **not carried** (deviation 137): this package declares no meat bucket item for
+  its declared fluids, so the centre ingredient cannot be expressed faithfully.
+- Declared-tag note: 26.3's base data ships no `c` tags, so this slice declares the parent
+  `c:ingots` tag (the four vanilla ingots plus `#c:ingots/pink_slime` nested) that the slot
+  predicate reads; other mods' ingots are not in it (deviation 135's second half).
+- Pin surfaces per part at `11cd443` — ingot membership via `host.tags().is_in_tag(item, key)`
+  over the merged item tags (the magma redstone-tag precedent), meat tank amount by declared
+  id from the saved `fluids` list (the magmanet pattern; the fluid key is already declared),
+  `ItemStack::shrink` (`item_stack.rs:223`), BE type, `block_energy`/`block_fluids`/
+  `block_container` (`default_capabilities.rs:40`/`:38`/`:36`), four-way Part, tick Part, item
+  carry, harness commands — all present. No `blocked(<symbol>)`. Slimey untouched
+  (deviation 108).
+
+### TDD, in order (red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/meatallurgic.rs`, `can_start`/`tick`/`consume_fuel`/`from_saved` bodies
+  `todo!()`): `sdk-test-red-slice37.log` — **2 passed, 11 failed** (meatallurgic-filtered
+  forwarded run), every failure `not yet implemented`.
+
+Green: **687 passed, 0 failed** (666 before + 13 pure + 7 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean on the forwarded re-check after the scoped-local apply that
+followed the forwarded `fmt --check` failure (the logged diffs are in `ladder-fmt-slice37.log`,
+the apply in `ladder-fmt-apply-slice37.log`, the clean re-check in `ladder-fmt-slice37b.log`);
+`tools/verify_content.py` **680 content files OK** (671 before + 9 meatallurgic files).
+`src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-36 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 687 passed, 0 failed (`ladder-test-slice37.log`) |
+| fmt | forwarded `fmt --check` failed (diffs logged); scoped-local apply; forwarded re-check clean | `ladder-fmt-slice37.log`, `ladder-fmt-apply-slice37.log`, `ladder-fmt-slice37b.log` — the only scoped-local ladder step besides the e2e game legs |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice37.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 726,961 B (`ladder-build-slice37.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.36 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice37.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice37.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice37.log`) |
+| verify_content | local python | 680 content files OK (`ladder-verifycontent-slice37.log`) |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice37.log`); `libindustrialforegoing.so` carries `mycelial_meatallurgic` (7 strings) and `Meatallurgic Generator at` (3) |
+| e2e (first attempt) | forwarded `e2e` | failed at the e2e step itself on the far box (logged, `e2e-slice37-default-forwarded.log`, `missing horizon-ctl`, `EXIT:1`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26–36 — the scoped-local e2e step this slice |
+
+No other forwarded step failed. No `--locked` was used this slice (the forwarded test/clippy
+steps ran `--offline` unlocked, slice 33's precedent, without a refusal).
+
+### In game — phase FI (same default run as FG, FH, FF, EE, ED, EC, EB, EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice37-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Meatallurgic Generator at [568, 101, 0]: 200/100000 FE, industrialforegoing:meat 750/8000 mB, progress 399/400, rate 200 FE/t, facing west, input minecraft:iron_ingot, t=17444
+  items: 568, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:iron_ingot"}]
+  one operation: iron_ingot 2 -> 1, meat 1000 -> 750 mB, buffer 0 -> 200 FE, progress 399/400
+  Meatallurgic Generator at [572, 101, 0]: 5000/100000 FE, industrialforegoing:meat 1000/8000 mB, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=17474
+  items: 572, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer, tank and slot untouched, fallback rate 80 FE/t
+  empty slot: buffer and tank untouched, fallback rate 80 FE/t
+  empty tank: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+The saved slot and tank are read back with `data get block … Items` / `fluids` in the leg
+(iron_ingot 2 -> 1; meat 1000 -> 750 mB). FG stayed green in the same run (`firework_rocket
+2 -> 1, buffer 0 -> 60 FE, progress 79/80`) and FH likewise (`crimson_fungus 2 -> 1, buffer
+0 -> 20 FE, progress 199/200`), as did FF, EE, ED, EC, EB, EA, DZ, DY, DX
+(`lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500`) and DW. The FI insertion was
+appended after FH and the FG/FH neighbours re-verified present and green in the same run
+(the crimed FG-replacement lesson); no meatallurgic recipe craft case exists because the
+recipe is not carried (deviation 137).
+
+Counterfactual: `SELFTEST=meatallurgic` inverts FI's expected buffer rise to 201 FE —
+`FAIL: the buffer one generating tick raises (the artefacts 200 FE/t meat-plus-ingot rate) is 200, expected 201`
+directly above `EXIT:1` (`e2e-slice37-selftest-meatallurgic.log`), the FAIL verdict directly
+above `EXIT:1` (the audit slice's `fail()` ordering preserved untouched; phase-O's `info()`
+delegation in `bar()` kept).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_meatallurgic` (block + item) | `tested` — FI places it from its item facing its placer and reads it back |
+| `subfacing` four-way placement Part | `tested` — FI: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — FI reads 0 → 200 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| fill-only 8,000 mB meat tank (`industrialforegoing:meat`, already declared) | `tested` — FI seeds 1,000 mB through the harness `fluid` setter, reads 750 after one start (saved `fluids` read back); the declaration is unit-tested (`the_meat_tank_fills_and_never_drains`) |
+| one-slot ingot container, predicate `c:ingots` tag membership | `tested` — FI iron-ingot leg consumes one of two (saved `Items` read back); the stone leg leaves stone ×3, the meat and the buffer untouched; other mods' ingots `not ported` — deviation 135 |
+| burn start: 250 mB meat + one ingot for `Pair.of(20 * 20, 200)` | `tested` — FI primed tick reads progress 399/400 at rate 200, tank 750, slot 1; the full 400-tick burn, both failed-start sides and the smart gate `unit-tested` |
+| shrink-only consumption (no crafting remainder) | `tested` — upstream shrinks by one with no remainder branch; the glue's `stack.shrink(1)` plus the pure tank drain are the whole rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_draining_or_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — FI non-fuel, empty-slot and empty-tank boxes: buffer, tank and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `not ported` — deviation 137 (centre is the meat bucket item, which this package does not declare) |
+| `onTick` | none upstream — `MeatallurgicGeneratorType` does not override the interface's no-op default (gate log); nothing to port, no deviation |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 136 (as 105/110/112/114/117/120/123/125/128/131/134) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other four mycelial tiers | `not ported` — gap 9 narrowed to them (Culinary, Potion, Disenchantment, and Slimey on deviation 108) |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+135. **Both input predicates are enforced at burn start.** As deviations
+    109/111/113/116/119/121/124/127/130/133: upstream's literal `canStart` counts any stacked
+    slot item and any >= 250 mB in the tank; its slot filter (`c:ingots`) and tank validator
+    (meat identity) are what keep non-fuel out in normal play. A bypassed stone with meat in
+    the tank would upstream drain 250 mB and shrink the stone for a 400-tick 200 FE/t burn.
+    This port instead requires both predicates (`Machine::can_start`), so a bypassed non-fuel
+    is left in the slot, the tank is left full, and the failed start takes the
+    `Pair.of(0, 80)` fallback — here the bar and rate also differ from the literal upstream
+    burn for the bypassed case, which no normal play can reach (the slot filter refuses the
+    stone and the tank validator refuses a foreign fluid). The tag side of the same
+    enforcement: 26.3 ships no `c` tags, so the predicate reads the parent `c:ingots` tag
+    this package declares (the four vanilla ingots plus `#c:ingots/pink_slime`); another
+    mod's ingot refuses here where upstream's merged tag would take it — the candidate-
+    enumeration limit of deviation 122. A user notices nothing in normal play.
+136. **No neighbour FE push.** As deviations 105/110/112/114/117/120/123/125/128/131/134: the
+    buffer is declared extract-only on every face but the tick does not push into neighbouring
+    storages.
+137. **The shaped recipe is not carried.** Upstream's `BBB/BCB/RMR` names the `c:ingots` tag
+    (five), the meat bucket fluid item (centre), `#industrialforegoing:machine_frame/supreme`
+    and redstone. This package declares the meat fluid key but no meat bucket item — its
+    declared fluids have no bucket items, and a hand-carried inert bucket would be worse than
+    none — so the recipe cannot be expressed faithfully and is dropped, as slice 24 dropped
+    the washing factory's recipe over its undeclared `meat_feeder` (deviation 104). The block
+    itself is given/placed normally. A user notices the generator cannot be crafted in this
+    package yet.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.36` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **726,961 B**, 750 entries, no packed `Cargo.lock` |
+| SHA-256 | `eaaee5f74236dc3dbf702af2f3f7430f9dc7e2cf8bad75a4c816c3bcea1e6d11` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.36 update
+
+> Adds the **Meatallurgic Mycelial Generator** (`industrialforegoing:mycelial_meatallurgic`), the
+> sixteenth and last of the mycelial tiers and the first dual-input one: a four-way generator
+> with a 100,000 FE buffer it fills (nothing may be pushed into it), a fill-only 8,000 mB tank
+> of `industrialforegoing:meat` and one ingot slot. A burn starts only with both fuels present:
+> it forces 250 mB of meat out of the tank and shrinks one `c:ingots` item from the slot, then
+> generates 200 FE a tick for 400 ticks; upstream takes no crafting remainder. Proven in
+> game: seeded with two iron ingots and 1,000 mB of meat and a primed full bar, one tick shows
+> the saved slot at one ingot, the saved tank at 750 mB, the buffer at exactly 200 FE and the
+> bar at 399 of 400; a stone in the slot, an empty slot or an empty tank leaves buffer, tank
+> and slot untouched at the 80 FE/t fallback rate. The shaped recipe is not carried: its
+> centre is the meat bucket item, which this package does not declare for its fluids.
+> `src/runtime.rs` is unchanged, byte for byte; the new pure rules live in
+> `src/meatallurgic.rs` and the glue in `src/meatallurgicnet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.36 to the retained MR
+> is the orchestrator's step (the publisher resolves it; 0.2.35 was just published).
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 37 — the meatallurgic mycelial generator: `writing-plans` for the FI phase and the pure/glue split cloned from magma's tank surfaces and crimed's slot surfaces with the numbers re-gated; `test-driven-development` for the 11 red pure rules (`2 passed, 11 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure and forwarded e2e failure (each logged, each the only scoped-local retry for its exact step), for re-gating the skim's meatallurgic row against the fields at `ce2852db` (dual-input tier re-gated, not SLOT-only: tank >= 250 mB of `industrialforegoing:meat` AND a `c:ingots`-tag item in the slot, one fixed `Pair.of(20 * 20, 200)`, no calculate table, no crafting-remainder branch, no `onTick` override; the JEI listing's 100 FE/t set aside for the field's 200), for the parent `c:ingots` tag this package now declares (26.3 ships no c tags), and for the recipe dropped over its undeclared meat bucket centre (deviation 137, the slice-24 pattern); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the thirty-first pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the tank declared-keys check, both predicates enforced at burn start recorded as deviation 135); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Meatallurgic mycelial tier** — gap 9 narrowed by slice 36 to the other five tiers, and
-the sixteenth (last) in `IMycelialGeneratorType.TYPES`, next after crimed. It fits **machines**
-reusing the generator surfaces (block entity type, extract-only buffer, four-way Part, tick;
-whether it is SLOT-only or also takes a tank input is to be re-gated from its fields at
-`ce2852db`, with the fuel-fluid declared-keys check if it declares a tank) with
-`MeatallurgicGeneratorType`'s table (fields to re-gate in the slice: its slot/tank predicate
-FORM — exact item, `calculate > 0`, component presence, or path/tag match — its fuel rows, any
+**The Culinary mycelial tier** — gap 9 narrowed by slice 37 to the other four tiers, and the
+third in `IMycelialGeneratorType.TYPES`, the earliest remaining tier after furnace and slimey.
+It fits **machines** reusing the generator surfaces (block entity type, extract-only buffer,
+four-way Part, tick; whether it is SLOT-only, TANK-only or dual-input is to be re-gated from
+its fields at `ce2852db`, with the fuel-fluid declared-keys check if it declares a tank) with
+`CulinaryGeneratorType`'s table (fields to re-gate in the slice: its predicate FORMs — exact
+item, `calculate > 0`, component presence, tag match, or path substring — its fuel rows, any
 crafting-remainder branch, the fallback, and any `onTick`; the slice-26 skim's row is a guess
-until re-gated, as crimed's was). Gate first per part at `11cd443`, then TDD red. The in-game
-assertion would seed two of the gated fuel (item or fluid, per the gate), prime the bar full
-under tick freeze, step one tick, and assert from the parsed `info` line plus `data get block`
-that the slot fell by one (or the tank drained by the gated amount), the buffer rose by exactly
-the gated rate and the bar reads burn-time minus one; a non-fuel or empty input leaves buffer,
-input and bar untouched at the gated fallback rate (stated from the artefact, with the dead-row
-check frosty taught); `SELFTEST=meatallurgic` inverts the expected buffer delta.
+until re-gated, as meatallurgic's was). Gate first per part at `11cd443`, then TDD red. The
+in-game assertion would seed two of the gated fuel (item, fluid, or both per the gate), prime
+the bar full under tick freeze, step one tick, and assert from the parsed `info` line plus
+`data get block` that the slot fell by one (or the tank drained by the gated amount), the
+buffer rose by exactly the gated rate and the bar reads burn-time minus one; a non-fuel or
+empty input leaves buffer, input and bar untouched at the gated fallback rate (stated from
+the artefact, with the dead-row check frosty taught); the tier's own `SELFTEST` token
+inverts the expected buffer delta.
 (Slimey, the second tier in `TYPES`, still waits on deviation 108's undeclared milk fluid
 key; untouched.)
 
