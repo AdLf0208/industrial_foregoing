@@ -6792,26 +6792,278 @@ EXIT:1
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 39 — the potion mycelial generator: `writing-plans` for the FK phase and the pure/glue split cloned from culinary's computed-component shape with the numbers re-gated; `test-driven-development` for the 21 red pure rules (`2 passed, 21 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure, the forwarded e2e failure (logged, the only scoped-local retry for that exact step), the re-gating of the skim's potion row against the fields at `ce2852db` (SLOT-only computed tier: `instanceof PotionItem` predicate, the `pow(amplifier, powValue)` pair, the count-1 glass-bottle remainder branch, slot size 1, no `onTick`, no tank so no declared-keys check), for the pair-seeding probe (`item replace` refuses count 2 above max stack 1; `data merge block` seeds the pair, measured), for the launcher script's pin refusal at 11cd443 (scratch copy at the briefed pin, original untouched), and for the phase-C source-count flakes under load 18–24 (named flake logs kept, assertion unchanged, canonical leg re-run); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the thirty-ninth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the enforced predicate and the embedded vanilla table recorded as deviations 141/143); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+## Slice 40 — recut at 7ec3f5b, then the Disenchantment Mycelial Generator (0.2.39, 2026-12-14, SDK 7ec3f5b)
+
+### Recut first (record) — `evidence/industrialforegoing/repin-7ec3f5b-slice40/`
+
+The frozen 0.2.38 package (760,256 B, sha256 `95a5f795…8663`, 740 tests @11cd443) was
+re-cut at the campaign pin **`7ec3f5b46c2cd06bff377e8080bffef3e7edff19`** before any new
+behaviour, per the brief's express first step:
+
+- **Audit first** (`repin-audit-slice40.log`): all **825** frozen `uses.json` entries
+  present with identical hashes at 7ec3f5b; **0 removals** in every surface section
+  (hooks 819→854, handles 1,930→2,031, types 1,834→1,934, traits 231→244, functions
+  68→70); the enumerated breaking subset (`entity_inside`, `living_breathe`,
+  `server_list_ping`, `Block.scaffolding_collision`, `GeneralEntityCategory`,
+  `SceneBlock.light`, `SpecialModelPart.item_transform`) has no uses hits. Verdict:
+  runtime carry-over.
+- **Manifest flip**: `[native] horizon` 11cd443… → 7ec3f5b… in `horizon-mod.toml`
+  (mixins `e59da909…` unchanged); version stayed 0.2.38 for the recut proof; stale
+  `.horizon/sdk` deleted.
+- **Routes** (local queue saturated 5/5 with 9 waiting, load ~7; compiles forwarded):
+  forwarded build EXIT:0 (recut package 760,430 B, sha256 `1a15d06c…990dce`); forwarded
+  test #1 EXIT:101 (SDK absent after the pin flip — logged exact-step failure);
+  scoped-local build EXIT:0 byte-identical (SDK fetched into the port tree — the pull
+  never brings api crates back, so this is the one seed the forwarded steps need);
+  forwarded test **740 passed, 0 failed** at the new pin with **zero source
+  adaptations** (`src/` untouched by the recut).
+- **Legs on recut bytes**: launcher forwarded attempt EXIT:127 (logged), then the
+  pinbuilt override build (`HORIZON_LAUNCHER_OVERRIDE=…/launcher-pinbuilt-7ec3f5b/…`,
+  native-7ec3f5b-48f6fd94610f); forwarded e2e attempt EXIT:127 (logged); scoped-local
+  default leg **PASS + EXIT:0** with FK potion (glass-bottle remainder, 40 FE,
+  1879/1880), FJ culinary (1024 FE, 1279/1280) and FI meatallurgic (200 FE, meat
+  1000→750 mB, 399/400) green in the same run (`e2e-recut-default-slice40.log`).
+
+### The slice: gap 9's disenchantment tier
+
+**The slice: gap 9's disenchantment tier** — the fifth of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after potion (slice 39) at the new pin. Tier
+**machines**: one block entity, an extract-only FE buffer it fills, two one-slot
+inventories (an enchanted fuel slot and an output slot), a server tick and a four-way
+placement Part — the **dual-SLOT computed** tier: neither single-slot nor tank.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-disenchantment-slice40.log`
+
+Upstream at `ce2852db4b34af3ab1b9637cff0b327d4bb561d5` (scratch clone read, then deleted —
+verified gone; no Java copied); the table was re-gated from
+`DisenchantmentGeneratorType`'s fields (lines 51–142), not inherited from the slice-26
+skim prose:
+
+- **The block id is `industrialforegoing:mycelial_disenchantment`**: `getName()` returns
+  `"disenchantment"`, and the lang ("Disenchantment Mycelial Generator"), block/item
+  models and textures all say `mycelial_disenchantment`.
+- **Dual SLOT, no tank.** `getInputs()` is `[Input.SLOT, Input.SLOT]` and
+  `getTankInputPredicates()` is empty — no tank is declared by this tier, so the
+  declared-keys check does not apply (there is no fuel fluid to declare); the tile
+  builds two one-slot inventory components.
+- **Slot predicates**: slot 0 `(stack, i) -> stack.isEnchanted() || stack.getItem()
+  instanceof EnchantedBookItem`; slot 1 `(stack, i) -> false` — output-only, and
+  `canStart` requires it **empty** (lines 72–74). Not component presence alone (the book
+  class admits unenchanted), not a tag, not `calculate > 0`, not a path substring.
+- **Burn start** (lines 79–86): slot 0's whole stack is copied for `calculate`, slot 0
+  is set EMPTY whatever its count, and slot 1 receives a fresh plain stack — a
+  `minecraft:book` for an enchanted book, else a fresh count-1 stack of the fuel item
+  (no components, no damage). Fallback `Pair.of(0, 80)`; slot size 1 (both slots).
+- **The fuel pair is computed per stack** (`calculate`, lines 122–133): component type
+  via `EnchantmentHelper.getComponentType` (stored enchantments for a book,
+  enchantments otherwise); `rarity = Σ (14 − weight)` over its entries, `level = Σ
+  (level / maxLevel)`; `Pair.of(rarity * 80, (int) (160 * level))`. A Sharpness V sword
+  (weight 10, max 5 in the 26.3 data) is `Pair.of(320, 160)`. There is no mod-API host
+  surface returning an enchantment's definition weight/max level, so those rows come
+  from the vanilla 26.3 table embedded in the pure module (the prepared
+  `data/minecraft/enchantment/*.json` files, 43 rows); the entries themselves are read
+  at runtime from the stack's effective component — the potion deviation-143 shape.
+- `DisenchantmentGeneratorType.onTick` is **not overridden** (the interface default is
+  a no-op) — no aura to scope out, stated here rather than carried as a deviation.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and
+  extracting both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`;
+  `MycelialGeneratorBlock`: `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe
+  `BBB/BCB/RMR` with `B` book, `C` grindstone, `M` machine frame advanced, `R` redstone
+  — carried (phase K crafts it; the advanced frame ships since slice 4).
+- Pin surfaces per part at `7ec3f5b` — effective enchantments/stored-enchantments
+  component via the stack patch / removal / `host.item_default_component` (the
+  potion/culinary precedent), the book class as its one vanilla id, `ItemStack::of`
+  for both output branches, BE type, `block_energy`/`block_container` (inputs [0],
+  outputs [1], faces [0,1]), four-way Part, tick Part with the dual AND-guard
+  (meatallurgic precedent), item carry, harness commands — all present. No
+  `blocked(<symbol>)`. Slimey untouched (deviation 108).
+
+### TDD, in order (red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/disenchant.rs`, `calculate`/`fuel_for`/`vanilla_row`/`from_saved`/
+  `can_start`/`tick`/`consume_fuel` bodies `todo!()`): `sdk-test-red-slice40.log` —
+  **2 passed, 20 failed** (disenchant-filtered forwarded run), every failure
+  `not yet implemented`.
+
+Green: **768 passed, 0 failed** (740 before + 22 pure + 5 glue + 1 carried-content test);
+clippy 0 warnings (one `unnecessary_map_or` finding fixed to `is_none_or` on the first
+clippy pass); fmt clean on the forwarded re-check after the scoped-local apply that
+followed the forwarded `fmt --check` failure (the logged diffs are in
+`ladder-fmt-slice40.log`, the apply in `ladder-fmt-apply-slice40.log`, the clean
+re-check in `ladder-fmt-slice40b.log`); `tools/verify_content.py` **711 content files
+OK** (701 before + 10 disenchantment files). `src/runtime.rs` is byte-identical; the
+recut itself needed no source change.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-39 bar kept)
+
+Queue state when measured (2026-12-14, `build-slot.sh status`/`doctor`): local slots
+saturated (5/5 running other ports' e2e games, 9–18 waiting, load ~7), so every compile
+step forwarded to the remote runner's own slots. Scoped-local used only for: the SDK
+seed build after the forwarded test's logged SDK-absent failure, the fmt apply after
+its logged forwarded failure, and the launcher/e2e proof legs (forwarded attempts
+logged EXIT:127 each, then the pinbuilt-override launcher route) — each re-earned this
+slice, none inherited.
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 768 passed, 0 failed (`ladder-test-slice40.log`) |
+| fmt | forwarded `fmt --check` failed (diffs logged); scoped-local apply; forwarded re-check clean | `ladder-fmt-slice40.log`, `ladder-fmt-apply-slice40.log`, `ladder-fmt-slice40b.log` |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice40.log`; first pass one `unnecessary_map_or`, fixed) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 777,537 B (`ladder-build-slice40.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.39 (native-mod, format native-1/7ec3f5b…/e59da90…, for 26.3)` (`ladder-check-slice40.log`) |
+| fits | forwarded `check` | `7ec3f5b  made for` by full hash (`ladder-fits-slice40.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice40.log`) |
+| verify_content | local python | 711 content files OK (`ladder-verifycontent-slice40.log`) |
+| launcher build | forwarded attempt EXIT:127 (logged); scoped-local with `HORIZON_LAUNCHER_OVERRIDE` pinbuilt | exit 0 (`ladder-launcher-slice40.log`, forwarded attempt in `ladder-launcher-forwarded-slice40.log`); `libindustrialforegoing.so` carries `mycelial_disenchantment` (7 strings) and `Disenchantment Generator at` (2) |
+| e2e (first attempts) | forwarded `e2e` | failed at the e2e step itself on the far box (logged, `repin-7ec3f5b-slice40/e2e-slice40-default-forwarded.log`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26–39 |
+
+No other forwarded step failed. No `--locked` was used this slice (the forwarded
+test/clippy steps ran `--offline` unlocked, slice 33's precedent, without a refusal).
+
+### In game — phase FL (same default run as FK, FJ, FI, FH, FG, FF, EE, ED, EC, EB, EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-7ec3f5b-slice40/e2e-slice40-default.log`),
+`PASS` + `EXIT:0`:
+
+```
+  Disenchantment Generator at [612, 101, 0]: 160/100000 FE, progress 319/320, rate 160 FE/t, facing west, input empty, output minecraft:diamond_sword, t=18385
+  items: 612, 101, 0 has the following block data: [{count: 1, Slot: 1b, id: "minecraft:diamond_sword"}]
+  one operation: sharpness sword x1 -> slot0 empty, slot1 plain sword x1, buffer 0 -> 160 FE, progress 319/320
+  seeded pair items: 616, 101, 0 has the following block data: [{components: {"minecraft:enchantments": {"minecraft:sharpness": 5}}, count: 2, Slot: 0b, id: "minecraft:diamond_sword"}]
+  items: 616, 101, 0 has the following block data: [{count: 1, Slot: 1b, id: "minecraft:diamond_sword"}]
+  paired operation: sharpness sword x2 -> slot0 empty, slot1 plain sword x1, buffer 0 -> 160 FE, progress 319/320
+  Disenchantment Generator at [620, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:diamond_sword, output empty, t=18434
+  items: 620, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:diamond_sword"}]
+  non-fuel slot: buffer and both slots untouched, fallback rate 80 FE/t
+  empty slot: buffer and both slots untouched, fallback rate 80 FE/t
+  Disenchantment Generator at [628, 101, 0]: 160/100000 FE, progress 319/320, rate 160 FE/t, facing west, input empty, output minecraft:book, t=18491
+  items: 628, 101, 0 has the following block data: [{count: 1, Slot: 1b, id: "minecraft:book"}]
+  book operation: stored sharpness book x1 -> slot0 empty, slot1 plain book x1, buffer 0 -> 160 FE, progress 319/320
+```
+
+Parsing is from the `info` line (`parse_disenchant.py`, input and output fields) plus
+`data get block … Items` readbacks, exactly as briefed: seed a Sharpness V sword,
+primed full bar under tick freeze, one stepped tick — slot 0 emptied, slot 1 holds one
+plain sword (saved readback shows only the Slot: 1b entry), buffer +160 FE exact, bar
+319/320 at rate 160; the paired box (merged in by `data merge block`, because
+`item replace` refuses count 2 above the sword's max stack 1) empties slot 0 whole at
+the same pair; a plain sword and an empty slot 0 leave buffer and both slots untouched
+at the exact 80 FE/t fallback; a stored-Sharpness enchanted book leaves one plain
+book. The shaped recipe crafts in phase K (`mycelial_disenchantment x1` from five
+books, a grindstone, the advanced frame and redstone, every ingredient consumed).
+
+FK in the same run stayed green (`strong_strength potion x1 -> glass_bottle x1,
+buffer 0 -> 40 FE, progress 1879/1880`, pair shrink likewise) and FJ likewise
+(`cooked_beef 2 -> 1, buffer 0 -> 1024 FE, progress 1279/1280`), as did FI
+(`iron_ingot 2 -> 1, meat 1000 -> 750 mB, buffer 0 -> 200 FE, progress 399/400`), FH
+(`crimson_fungus 2 -> 1, buffer 0 -> 20 FE, progress 199/200`), FG
+(`firework_rocket 2 -> 1, buffer 0 -> 60 FE, progress 79/80`), FF, EE, ED, EC, EB, EA,
+DZ, DY, DX (`lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500`) and DW. The FL
+insertion was appended after FK and the FK/FJ/FI neighbours re-verified present and
+green in the same run (the potion insertion lesson).
+
+Counterfactual: `SELFTEST=disenchantment` inverts FL's expected buffer rise to 161 FE —
+`FAIL: the buffer one generating tick raises (the artefacts 160 FE/t sharpness rate) is
+160, expected 161` directly above `EXIT:1`
+(`e2e-slice40-selftest-disenchantment.log`), the FAIL verdict directly above `EXIT:1`
+(the audit slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation
+in `bar()` kept). One selftest attempt flaked at phase C before FK
+(`e2e-slice40-selftest-flake-phasec.log`, kept named; canonical leg re-run on unchanged
+bytes).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_disenchantment` (block + item) | `tested` — FL places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — FL: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — FL reads 0 → 160 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| two-slot container: slot 0 enchanted input, slot 1 output-only | `tested` — FL sword leg empties slot 0 and fills slot 1 (saved `Items` read back both slots); the declaration is unit-tested (`the_fuel_slot_takes_in_and_the_output_slot_gives_out`) |
+| slot predicates: slot 0 enchanted-or-enchanted-book, slot 1 empty (canStart AND) | `tested` — FL plain-sword leg leaves everything untouched at fallback 80; the occupied-output guard is `unit-tested` (`an_occupied_output_never_starts_a_burn`, `can_start_needs_a_fuel_row_and_an_empty_output`) |
+| burn start: slot 0 emptied whole, slot 1 gets the fresh plain item | `tested` — FL box A saved `Items` holds only the Slot: 1b plain sword; box B (pair, data-merged) empties slot 0 whole at the same pair; box E leaves one plain book |
+| computed pair `Pair.of(rarity * 80, (int) (160 * level))` from the enchantment entries | `tested` — FL primed ticks read progress 319/320 at rate 160 for sword and book; multi-entry sums, truncation and the empty-book Pair.of(0, 0) row are `unit-tested` |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — FL non-fuel and empty boxes: buffer and both slots untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_disenchantment x1` from five books, a grindstone, `#industrialforegoing:machine_frame/advanced` and redstone, consuming every ingredient |
+| `onTick` | none upstream — `DisenchantmentGeneratorType` does not override the interface's no-op default (gate log); nothing to port, no deviation |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 145 (as 105/110/112/114/117/120/123/125/128/131/134/136/139/142) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| enchantment definitions outside the vanilla table | `not ported` — deviation 146 (unknown id contributes to neither sum) |
+| the last mycelial tier | `not ported` — gap 9 narrowed to Slimey alone (deviation 108) |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+144. **Both slot predicates are enforced at burn start.** Upstream's `canStart`
+    (lines 72–74) already tests slot 0's predicate and slot 1's emptiness, so in the
+    normal bar flow a plain item or an occupied output never starts a burn and this
+    port's untouched fallback matches. But `getTimeAndPowerGeneration`'s literal guard
+    (line 78) tests only slot 0's count: a bypassed plain item at a primed full bar
+    would be emptied into slot 1 as itself and `calculate` would dereference its
+    absent enchantments component, and a bypassed occupied slot 1 would be
+    overwritten. This port instead requires a fuel row *and* an empty output slot
+    (`Machine::can_start`), so a bypassed stack is left in place and the failed start
+    takes the `Pair.of(0, 80)` fallback — buffer, slots and bar differ from the literal
+    upstream eat/overwrite/crash for the bypassed case, which no normal play can reach
+    (the slot filters refuse both). As deviations
+    109/111/113/116/119/121/124/127/130/133/135/138/141.
+145. **No neighbour FE push.** As deviations
+    105/110/112/114/117/120/123/125/128/131/134/136/139/142: the buffer is declared
+    extract-only on every face but the tick does not push into neighbouring storages.
+146. **Enchantment definitions come from an embedded vanilla table.** The pin has no
+    mod-API surface returning an enchantment's definition weight/max level, so
+    `calculate`'s per-entry rows are the 26.3 data files' `(weight, max_level)` table
+    embedded in `src/disenchant.rs` (43 rows); the stack's entries themselves are read
+    at runtime. An id outside the table — a command-crafted or modded enchantment —
+    contributes to neither sum, where upstream NeoForge would resolve the registry
+    definition. Vanilla enchantments, the normal play case, are exact. (The potion
+    deviation-143 shape.)
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.39` |
+| pin | `native-mod`, format `native-1/7ec3f5b46c2cd06bff377e8080bffef3e7edff19/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **777,537 B**, 787 entries, no packed `Cargo.lock` |
+| SHA-256 | `7dfd74ad9a9ee3e546c47c43cbd856bd58cd0e375160c6d259e703cba12f80cc` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.39 update
+
+> Adds the **Disenchantment Mycelial Generator**
+> (`industrialforegoing:mycelial_disenchantment`), the fifth of the mycelial tiers: a
+> four-way generator with a 100,000 FE buffer it fills (nothing may be pushed into it),
+> an enchanted-item fuel slot and an output slot beside it. At burn start the fuel
+> stack is emptied whole and its disenchanted plain item lands in the output slot (a
+> plain book, for an enchanted book), generating for `rarity * 80` ticks at
+> `(int) (160 * level)` FE a tick summed over its enchantments — a Sharpness V sword
+> burns 320 ticks at 160 FE/t. Proven in game: seeded with a Sharpness V sword and a
+> primed full bar, one tick shows the fuel slot empty, one plain sword in the output
+> slot, the buffer at exactly 160 FE and the bar at 319 of 320; a plain sword or an
+> empty fuel slot leaves buffer and both slots untouched at the 80 FE/t fallback
+> rate, and a stored-Sharpness book leaves a plain book. The block also crafts: five
+> books, a grindstone, the advanced machine frame and redstone. Also re-cut at pin
+> `7ec3f5b`: the uses audit is clean (825/825 identical, zero removals) with no source
+> adaptation, and the potion/culinary/meatallurgic legs are green on the new bytes.
+> `src/runtime.rs` is unchanged, byte for byte; the new pure rules live in
+> `src/disenchant.rs` and the glue in `src/disenchantnet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.39 to the retained MR
+> is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 40 — recut at 7ec3f5b then the disenchantment mycelial generator: `writing-plans` for the recut sequence (audit, flip, SDK seed, baseline, recut legs) and the FL phase with the pure/glue split cloned from potion's computed-component shape and meatallurgic's dual-input AND-guard; `test-driven-development` for the 20 red pure rules (`2 passed, 20 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the uses.json audit flattening (field projections), the forwarded test SDK-absent failure after the pin flip and its scoped-local SDK seed (pull never returns api crates), the forwarded `fmt --check` failure and clippy `unnecessary_map_or` finding (each the only scoped-local retry for its exact step), the re-gating of the skim's disenchantment row against the fields at `ce2852db` (dual-SLOT tier: two predicates plus slot1-empty canStart, whole-stack emptying with a fresh plain output, the computed rarity/level pair, slot size 1, no `onTick`, no tank so no declared-keys check), for the launcher pin refusal (pinbuilt override route, scratch-copy launcher not used), and for the phase-C selftest flake (named log kept, canonical leg re-run); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the fortieth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the enforced dual predicate recorded as deviation 144 and the embedded enchantment table as 146); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Disenchantment mycelial tier** — gap 9 narrowed by slice 39 to the other two tiers, and
-the fifth in `IMycelialGeneratorType.TYPES`, the earliest remaining tier after potion.
-It fits **machines** reusing the generator surfaces (block entity type, extract-only buffer,
-four-way Part, tick; whether it is SLOT-only, TANK-only or dual-input is to be re-gated from
-its fields at `ce2852db`, with the fuel-fluid declared-keys check if it declares a tank) with
-`DisenchantmentGeneratorType`'s table (fields to re-gate in the slice: its predicate FORMs —
-exact item, `calculate > 0`, component presence, tag match, or path substring — its fuel rows or
-computed pair, any crafting-remainder branch, the fallback, and any `onTick`; the slice-26
-skim's row is a guess until re-gated, as potion's was). Gate first per part at `11cd443`,
-then TDD red. The in-game assertion would seed two of the gated fuel (item, fluid, or both
-per the gate), prime the bar full under tick freeze, step one tick, and assert from the
-parsed `info` line plus `data get block` that the slot fell by one (or the tank drained by
-the gated amount), the buffer rose by exactly the gated rate and the bar reads burn-time
-minus one; a non-fuel or empty input leaves buffer, input and bar untouched at the gated
-fallback rate (stated from the artefact, with the dead-row check frosty taught); the tier's
-own `SELFTEST` token inverts the expected buffer delta.
-(Slimey, the second tier in `TYPES`, still waits on deviation 108's undeclared milk fluid
-key; untouched.)
+**Slimey — re-gate only, deviation 108 stands until it clears.** Gap 9 is now Slimey
+alone, the second tier in `IMycelialGeneratorType.TYPES`. Its tank predicate names a
+`minecraft:milk` fluid key this package does not declare (deviation 108), so at this pin
+its tank would read empty; re-gate `SlimeyGeneratorType`'s fields at `ce2852db` first
+(shape, its slot predicate and tank amount, the fallback, any `onTick`, and whether the
+pin now surfaces a milk fluid or another declared-key route). If the tank surface is
+still absent, record `blocked(<symbol>)` with the exact missing surface and stop —
+audit-only is a complete result; do not fake the tank. If it gates green, TDD red then
+phase FM with `SELFTEST=slimey`, reusing the dual-input surfaces (magma/meatallurgic
+tank+slot AND-guard).
 
 
 ## Skills

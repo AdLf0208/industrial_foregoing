@@ -83,6 +83,8 @@
 # to 1025 (the culinary mycelial generator, slice 38).
 # SELFTEST=potion flips FK's buffer rise from the artefacts 40 FE/t strong-strength rate
 # to 41 (the potion mycelial generator, slice 39).
+# SELFTEST=disenchantment flips FL's buffer rise from the artefacts 160 FE/t sharpness rate
+# to 161 (the disenchantment mycelial generator, slice 40).
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${IF_DEBUG:-}" ] || set -x
@@ -7267,5 +7269,244 @@ expect "the empty slot stays empty" "$PO_INPUT" empty
 expect "the failed start leaves the fallback rate" "$PO_RATE" 80
 echo "  empty slot: buffer and slot untouched, fallback rate 80 FE/t"
 
+echo "== FL: the disenchantment mycelial generator empties its enchanted fuel slot at burn start, leaves the disenchanted plain item in its output slot, and raises its buffer by exactly its computed sharpness rate (160 FE/t for Pair.of((14 - 10) * 80, (int) (160 * (5 / 5)))); a non-enchanted or empty fuel slot leaves both slots and the buffer untouched =="
+DE_ID=industrialforegoing:mycelial_disenchantment
+DEX=612
+DEX2=616
+DEX3=620
+DEX4=624
+DEX5=628
+DE_T=0
+# The Sharpness V sword seeded below: weight 10, max level 5, so
+# DisenchantmentGeneratorType.calculate gives Pair.of((14 - 10) * 80,
+# (int) (160 * (5 / 5))) = Pair.of(320, 160).
+DE_SEED='minecraft:diamond_sword[minecraft:enchantments={"minecraft:sharpness":5}]'
+DE_BOOK_SEED='minecraft:enchanted_book[minecraft:stored_enchantments={"minecraft:sharpness":5}]'
 
-echo "PASS: a placed machine is empty with no sources and faces its placer; two sources condense 200 mB for exactly 1,000 FE and one condenses nothing; without 1,000 FE two sources give half for free; three and six sources give 300 and 600 mB; a nearly full tank stops at 16,000 mB while still spending the FE; the declared tank drains 400 mB of water through the fluid handler; and left alone the machine keeps condensing on its own 10-tick bar; the Core ids of these slices register and read back, the four frames place and read back, an unregistered item and block id are refused, and a frame broken in survival drops itself; the condensator crafts from the tags (#c:plastics, #c:gears/iron, machine_frame/pity) with the grid empty afterwards while slice 2's stand-ins stay empty, the pity frame and the three gears craft, all 16 lens recolours craft from the lens tag and c:dyes with the player's counts before and after, the mob duplicator crafts from #c:plastics and machine_frame/advanced, and the Mob Imprisonment Tool crafts from plastic and a ghast tear; a machine broken with 7,000 FE and 5,000 mB comes back with exactly those numbers on the item it dropped; a seated speed augment of 4 makes the bar fall four a tick where an empty slot falls one, a second speed augment is refused and stays in the hand, an efficiency augment of 0.8 shortens the bar to 80 with an 8-tick cooldown at the same 1,000 FE, and both augments travel on the machine's item; the dissolution chamber places and faces its placer, reads its own recipe type from this package's data (25 files), holds its own fluids in a declared tank the capability reports back, runs the white lens recipe in exactly 100 ticks for 9,000 FE and 250 mB of latex, does nothing with an empty tank and starts when 250 mB arrive, empties its output into a hopper and a barrel, runs the simple machine frame's 300 ticks at exactly 90 FE a tick, makes the advanced frame from #c:plastics, the crafted #c:gears/diamond gear and the simple frame, and a broken chamber carries its buffer and latex back on its item; and the latex chain: a fluid extractor works on the oak log behind it, giving 2 mB for free and 6 mB for 500 FE, nothing at all when the block behind it is stone, and — on its eighth hit — consuming the log into a stripped one and bursting 400 mB that drain back out of its declared tank, where a roll over its break chance moves nothing; a latex processing unit takes 1,000 mB of latex through the command path and 1,000 mB of water through the declared capability (which refuses the mod fluid, so no fluid move can fill it), turns 750 mB of latex and 500 mB of water into one dry rubber for 2,000 FE, a hopper feeds that rubber into a furnace which smelts it into one plastic, and a broken unit carries its latex, water and buffer back on its item; and the laser drill: placed above its ore base it faces up and finds it, reads the base's own ten-recipe table, resolves no ore in the End's biome and the emerald recipe at weight 1 in a mountain one, a lime lens raises that weight to 9, one completed base bar yields the recipe's emerald ore for exactly 1,000 FE while the same charge in the End's own biome yields nothing, and — with the add-on's own laser_drill_ore file and biome tag installed as its package ships them — the base's table reads 11/11 and that recipe runs, yielding one echo shard; a broken base carries its output slots back on its item; and the fluid laser base, under its own drill, answers no recipe without the wither its ether file names and leaves the tank empty while the drill still pays 1,000 FE, then with a wither in its box one completed bar yields 10 mB of industrialforegoing:ether_gas into the tank the declared capability reports, a second bar adds ten more, the tank drains through that capability, and the dissolution chamber runs its one carried recipe naming ether gas (supreme_machine_frame, 135 mB) to the product; and the mob slaughter factory: placed facing its placer it is empty, a bar with no mob in the working area kills nothing and spends no FE, a cow in the box is killed for 10 mB of meat and 200 mB of pink slime for exactly 400 FE (both tanks reported back by the declared capability), the same box with no FE leaves a villager alive and adds nothing, 5,000 FE then kills the villager for 400 mB of meat and 20 mB of pink slime, both tanks drain through the capability, the factory's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/pity, the pink slime block crafts from nine pink slime and gives them back shapeless and drops itself, a broken factory carries both tanks and its buffer back on its item, and the dissolution chamber runs the jar's only outputFluid recipe — 300 mB of pink slime and a glass pane for one pink slime ball and 150 mB of minecraft:water in its output tank; and the fluid laser base's dimension-and-depth pair: the lava recipe's band at depth 11 answers no recipe in the End (the dimension filter), in the Nether at depth 0 it answers none and leaves an empty tank, and at depth 11 in the Nether one completed bar of the drill fills the tank with 100 mB of minecraft:lava, reported by the declared capability, for 1,000 FE; and the mob crusher: placed facing its placer it is empty, a bar with no mob spends nothing, a cow in its box is killed for its own experience at 20 mB a point (1-3 points, so 20, 40 or 60 mB) for exactly 50 FE, its loot lands in the machine's 18-slot output instead of the floor and a hopper under it pulls that loot into a barrel, the same box with no FE leaves the cow alive and adds nothing, the crusher's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/advanced, and a broken crusher carries its essence, its buffer and its last kill's experience back on its item; and the mob duplicator: its tool captures a cow and the machine reads its type and 120 mB cost, one operation with 120 mB in the tank spawns exactly one cow for 5,000 FE, the same box with 0 essence spawns nothing and spends no FE, 33 cows in the working area refuse the attempt while holding both the charge and the essence, the tool releases its cow on a block face and empties itself, and a broken duplicator's item carries its buffer and tank while its tool drops beside it; and the Mob Imprisonment Tool crafts from #c:plastics and a ghast tear; and the animal rancher: placed facing its placer it is empty with its working area the single block behind it, a cow there fills its 8,000 mB tank with 1,000 mB of industrialforegoing:milk and the declared capability reports it, for exactly 400 FE; a red sheep there gives one wool of its colour into the 15-slot output (the pinned nextInt(3) of 0) and is left with Sheared: 1b, so the same box again produces nothing and spends nothing; an empty box spends nothing and rests the bar full; 399 FE refuses a cow it could otherwise milk; a squid's black dye needs a free output slot, four passing draws and 400 FE (a full container and four failing draws each refuse it); the tank drains 1,000 mB of milk through the declared capability; and a broken rancher's item carries its buffer and tank while its output drops beside it; and the Animal Rancher crafts from #c:plastics, a bucket, shears, #c:gears/gold and machine_frame/pity; and the review's four: a broken latex processing unit's item carries its own machine data and no Items while the five dry rubber in its slots drop themselves, a named stack keeps its name and its count when a cow's plain beef arrives (and a named, damaged sword beside it keeps its 17), a full output container puts the cow's reward on the floor instead of losing it, and a fluid laser base at depth 300 runs no recipe and leaves the wither in its box at full health; and the sewage chain: a sewer places facing its placer with an empty tank, an empty pen adds no sewage and spends no FE, one NoAI cow in the block above adds exactly 50 mB of industrialforegoing:sewage (reported by the block entity and the declared capability) for 20 FE, and the composter turns 1,000 mB of sewage into one industrialforegoing:fertilizer in its 12-slot output over 100 ticks for 4,000 FE; and the plant fertilizer: placed facing its placer it points at the single block behind it, an equally powered box with no fertilizer leaves a cocoa crop at age 0 and keeps all 10,000 FE, and one fertilizer grows the crop exactly 0 -> 1 on a 50-tick bar for exactly 1,000 FE, consumes the one input and rests at the floor(50 * 0.25) = 12-tick cooldown; the plant gatherer harvests the mature wheat behind it into its 15-slot output for exactly 400 FE and leaves an immature crop untouched; and the plant sower: its own shaped recipe crafts from #c:plastics, a flower pot, pistons, a pity frame, redstone and #c:gears/iron, it places facing its placer and points two blocks above itself with the soil one above, one wheat seed there plants minecraft:wheat[age=0] for exactly 1,000 FE and consumes the seed, an empty input with power leaves the cell and the farmland as they were but still spends the artefact's 20 FE powered miss, and an uncharged buffer plants nothing and spends nothing; and the fluid placer writes one bucket of water into its pointed cell for exactly 1,000 FE, draining 1,000 mB from its declared tank and resting 100 ticks, while an empty tank leaves the cell, the tank and the FE untouched; and the block placer places one minecraft:stone from its 18-slot input into the cell opposite its facing for exactly 1,000 FE and a 100-tick rest, consuming the one stone, while an empty input leaves the cell and the FE untouched; and the block breaker breaks one minecraft:stone in the cell opposite its facing into container.0 of its 18-slot output for exactly 1,000 FE and a 100-tick rest, leaving air behind, while an empty cell leaves the cell, the output and the FE untouched; and the fluid collector clears one water source in the cell opposite its facing, forces 1,000 mB of minecraft:water into its declared 16,000 mB drain-only tank for exactly 1,000 FE and a 100-tick rest (the saved fluids list reads the same id and amount), while a cell with no source leaves the cell, the tank and the FE untouched; the fluid sieving machine places with its four-way subfacing, seeds 8,000 mB of fermented ore meat, and one 40-FE tick consumes one sand, drains 100 mB and inserts the artefact's declared minecraft:redstone x1 into container.0, while an empty tank leaves the buffer, tank, sand and output untouched; the washing factory places with its four-way subfacing, seeds 8,000 mB of meat and one raw iron, and one 60-FE tick drains 100 mB of meat and inserts 100 mB of the artefact's declared raw ore meat, while an empty slot leaves the buffer and both tanks untouched; the fermentation station places with its four-way subfacing, seeds 4,000 mB of raw ore meat, and one 40-FE tick drains the whole sealed tank and inserts 8,000 mB of the artefact's declared fermented ore meat, while an empty input leaves the buffer and all three tanks untouched; the magma mycelial generator places with its four-way subfacing, seeds 1,000 mB of lava, and one primed tick drains the artefacts 250 mB field and raises the buffer by exactly 50 FE at the plain rate (100 FE with one redstone dust from its slot, which it consumes), while an empty tank leaves the buffer and tank untouched and only sets the fallback rate; and the furnace mycelial generator places with its four-way subfacing, seeds two coal, and one primed tick consumes one coal (the saved slot reads 2 -> 1), raises the buffer by exactly 80 FE and reads the bar at burn-time minus one (1599/1600), while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate; and the ender mycelial generator places with its four-way subfacing, seeds two ender pearls, and one primed tick consumes one pearl (the saved slot reads 2 -> 1), raises the buffer by exactly 40 FE and reads the bar at 1599/1600, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate; and the explosive mycelial generator places with its four-way subfacing, seeds two gunpowder, and one primed tick consumes one gunpowder (the saved slot reads 2 -> 1), raises the buffer by exactly 160 FE and reads the bar at 399/400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the frosty mycelial generator places with its four-way subfacing, seeds two snowballs, and one primed tick consumes one snowball (the saved slot reads 2 -> 1), raises the buffer by exactly 5 FE and reads the bar at 399/400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the halitosis mycelial generator places with its four-way subfacing, seeds two dragon breath, and one primed tick consumes one dragon breath (the saved slot reads 2 -> 1), raises the buffer by exactly 40 FE and reads the bar at 11999/12000, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the pink mycelial generator places with its four-way subfacing, seeds two pink dye, and one primed tick consumes one pink dye (the saved slot reads 2 -> 1), raises the buffer by exactly 135 FE and reads the bar at 68/69, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the netherstar mycelial generator places with its four-way subfacing, seeds two nether stars, and one primed tick consumes one nether star (the saved slot reads 2 -> 1), raises the buffer by exactly 4000 FE and reads the bar at 2399/2400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the death mycelial generator places with its four-way subfacing, seeds two rotten flesh, and one primed tick consumes one rotten flesh (the saved slot reads 2 -> 1), raises the buffer by exactly 20 FE and reads the bar at 199/200, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the rocket mycelial generator places with its four-way subfacing, seeds two plain rockets, and one primed tick consumes one rocket (the saved slot reads 2 -> 1), raises the buffer by exactly 60 FE and reads the bar at 79/80, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the crimed mycelial generator places with its four-way subfacing, seeds two crimson fungus, and one primed tick consumes one crimson fungus (the saved slot reads 2 -> 1), raises the buffer by exactly 20 FE and reads the bar at 199/200, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the meatallurgic mycelial generator places with its four-way subfacing, seeds two iron ingots and 1,000 mB of meat, and one primed tick consumes one ingot (the saved slot reads 2 -> 1) and drains 250 mB of meat (the saved tank reads 1000 -> 750 mB), raises the buffer by exactly 200 FE and reads the bar at 399/400, while a non-fuel stone in the slot, an empty slot or an empty tank leaves the buffer, tank and slot untouched and only sets the fallback rate 80 FE/t; and the culinary mycelial generator places with its four-way subfacing, seeds two cooked beef, and one primed tick consumes one cooked beef (the saved slot reads 2 -> 1), raises the buffer by exactly 1024 FE and reads the bar at 1279/1280, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the potion mycelial generator places with its four-way subfacing, seeds one strong-strength potion, and one primed tick replaces it with one glass bottle (the saved slot reads glass_bottle x1), raises the buffer by exactly 40 FE and reads the bar at 1879/1880, while a seeded pair shrinks 2 -> 1 and a non-potion stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t"
+de_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((DEX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$DEX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the disenchantment arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((DEX - 4)) 100 -4 $((DEX5 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((DEX - 4)) 101 -4 $((DEX5 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((DEX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the disenchantment arena transfer"
+    [ "$(block_name "$DEX" 100 0)" = "minecraft:stone" ] || fail "the disenchantment arena floor is not stone"
+}
+
+de_info() { # de_info X Y Z
+    local x=$1 y=$2 z=$3 pattern='\[CHAT\] Disenchantment Generator at ' line="" best="" best_t=-999999 t cand source attempt
+    for attempt in $(seq 1 90); do
+        say "industrialforegoing info $x $y $z"
+        ctl wait 2 >/dev/null
+        sleep 0.2
+        for source in logs messages; do
+            if [ "$source" = logs ]; then
+                cand=$(ctl logs --lines 600 | grep -E "$pattern" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+            else
+                cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Disenchantment Generator at " | tail -1 || true)
+            fi
+            [ -n "$cand" ] || continue
+            t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+            [ -n "$t" ] || continue
+            if [ "$t" -gt "$best_t" ]; then
+                best=$cand
+                best_t=$t
+            fi
+        done
+        if [ -n "$best" ] && [ "$best_t" -gt "$DE_T" ]; then
+            line=$best
+            break
+        fi
+    done
+    DE_T=$best_t
+    DE_LINE=$line
+    [ -n "$DE_LINE" ] || fail "no fresh /industrialforegoing info reply for a disenchantment generator"
+    eval "$(python3 "$PORT/tools/parse_disenchant.py" "$DE_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the disenchantment generator info line did not parse: $DE_LINE"
+    echo "  $DE_LINE" >&2
+}
+
+# One-shot readout while the world is frozen: game time does not advance, so the newest line is
+# the reply to the command just sent (read back after a real-time wait for the chat round trip).
+de_info_frozen() { # de_info_frozen X Y Z
+    local x=$1 y=$2 z=$3 cand="" best="" best_t=-999999 t source
+    say "industrialforegoing info $x $y $z"
+    sleep 1
+    for source in logs messages; do
+        if [ "$source" = logs ]; then
+            cand=$(ctl logs --lines 600 | grep -E '\[CHAT\] Disenchantment Generator at ' | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+        else
+            cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Disenchantment Generator at " | tail -1 || true)
+        fi
+        [ -n "$cand" ] || continue
+        t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+        [ -n "$t" ] || continue
+        if [ "$t" -ge "$best_t" ]; then
+            best=$cand
+            best_t=$t
+        fi
+    done
+    DE_T=$best_t
+    DE_LINE=$best
+    [ -n "$DE_LINE" ] || fail "no /industrialforegoing info reply for a disenchantment generator while frozen"
+    eval "$(python3 "$PORT/tools/parse_disenchant.py" "$DE_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the disenchantment generator info line did not parse: $DE_LINE"
+    echo "  $DE_LINE" >&2
+}
+
+de_arena
+place_any "$DEX" 101 0 "$DE_ID"
+place_any "$DEX2" 101 0 "$DE_ID"
+place_any "$DEX3" 101 0 "$DE_ID"
+place_any "$DEX4" 101 0 "$DE_ID"
+place_any "$DEX5" 101 0 "$DE_ID"
+de_info "$DEX" 101 0
+expect "the disenchantment generator block" "$(block_name "$DEX" 101 0)" "$DE_ID"
+expect "the four-way facing" "$DE_FACING" west
+expect "the buffer before" "$DE_ENERGY" 0
+expect "the bar before" "$DE_PROGRESS" 0
+expect "the bar length before" "$DE_BAR" 100
+expect "the rate before (powerGeneration initial)" "$DE_RATE" 10
+expect "the fuel slot before" "$DE_INPUT" empty
+expect "the output slot before" "$DE_OUTPUT" empty
+
+# DisenchantmentGeneratorType at ce2852db: slot 0's predicate is enchanted-or-
+# book and canStart requires slot 1 empty; getTimeAndPowerGeneration empties
+# slot 0 whole, puts a fresh plain stack of the fuel item in slot 1 and
+# returns calculate's computed pair — Sharpness V is Pair.of(320, 160).
+# Prime the bar full under tick freeze (progress 100 of max 100), seed one
+# Sharpness V sword in slot 0, step exactly one tick, and read back frozen:
+# slot 0 empty, slot 1 the plain sword, the buffer rose by exactly 160 FE and
+# the bar reads 319/320.
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $DEX 101 0 container.0 with $DE_SEED 1" >/dev/null
+fray "$DEX" 101 0 energy 0
+fray "$DEX" 101 0 progress 100
+ctl command "tick step 1" >/dev/null
+WANT_DE_ENERGY=160
+if [ "$SELFTEST" = disenchantment ]; then
+    echo "(selftest: asserting the buffer rose by 161 FE, not the artefacts 160 FE/t sharpness rate)"
+    WANT_DE_ENERGY=161
+fi
+de_info_frozen "$DEX" 101 0
+expect "the buffer one generating tick raises (the artefacts 160 FE/t sharpness rate)" "$DE_ENERGY" "$WANT_DE_ENERGY"
+expect "the bar after the start tick reads burn-time minus one" "$DE_PROGRESS" 319
+expect "the bar length is one sharpness burn's ticks" "$DE_BAR" 320
+expect "the rate of the sharpness burn" "$DE_RATE" 160
+expect "the fuel slot emptied at burn start" "$DE_INPUT" empty
+expect "the output slot holds the disenchanted sword" "$DE_OUTPUT" "minecraft:diamond_sword"
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+DE_ITEMS=$(ctl command "data get block $DEX 101 0 Items" | jq -r '.chat[0] // empty')
+echo "  items: $DE_ITEMS"
+expect "the saved fuel slot is empty" "$(python3 "$PORT/tools/parse_disenchant.py" --slot0 "$DE_ITEMS")" "none|0"
+expect "the saved output slot holds one plain sword" "$(python3 "$PORT/tools/parse_disenchant.py" --slot1 "$DE_ITEMS")" "minecraft:diamond_sword|1"
+echo "  one operation: sharpness sword x1 -> slot0 empty, slot1 plain sword x1, buffer 0 -> 160 FE, progress 319/320"
+
+# The deeper-stack branch: seed two of the same sword past the slot's stack
+# limit (`item replace` refuses count 2; measured on the potion tier), prime
+# and step one tick — slot 0 is emptied whole at the same computed pair.
+de_info "$DEX2" 101 0
+expect "the paired box buffer before" "$DE_ENERGY" 0
+expect "the paired box fuel slot before" "$DE_INPUT" empty
+expect "the paired box output slot before" "$DE_OUTPUT" empty
+ctl command "tick freeze" >/dev/null
+ctl command "data merge block $DEX2 101 0 {Items:[{Slot:0b,count:2,id:\"minecraft:diamond_sword\",components:{\"minecraft:enchantments\":{\"minecraft:sharpness\":5}}}]}" >/dev/null
+DE_SEEDED=$(ctl command "data get block $DEX2 101 0 Items" | jq -r '.chat[0] // empty')
+echo "  seeded pair items: $DE_SEEDED"
+fray "$DEX2" 101 0 energy 0
+fray "$DEX2" 101 0 progress 100
+ctl command "tick step 1" >/dev/null
+de_info_frozen "$DEX2" 101 0
+expect "the paired box buffer one tick raises (the artefacts 160 FE/t rate)" "$DE_ENERGY" 160
+expect "the paired box bar after the start tick reads burn-time minus one" "$DE_PROGRESS" 319
+expect "the paired box bar length" "$DE_BAR" 320
+expect "the paired box rate" "$DE_RATE" 160
+expect "the paired box fuel slot emptied whole" "$DE_INPUT" empty
+expect "the paired box output slot holds the plain sword" "$DE_OUTPUT" "minecraft:diamond_sword"
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+DE_ITEMS=$(ctl command "data get block $DEX2 101 0 Items" | jq -r '.chat[0] // empty')
+echo "  items: $DE_ITEMS"
+expect "the saved paired fuel slot is empty" "$(python3 "$PORT/tools/parse_disenchant.py" --slot0 "$DE_ITEMS")" "none|0"
+expect "the saved paired output slot holds one plain sword" "$(python3 "$PORT/tools/parse_disenchant.py" --slot1 "$DE_ITEMS")" "minecraft:diamond_sword|1"
+echo "  paired operation: sharpness sword x2 -> slot0 empty, slot1 plain sword x1, buffer 0 -> 160 FE, progress 319/320"
+
+# Counterfactual: a plain (unenchanted) item cannot start a burn, so a primed
+# full bar fails to the fallback rate 80 and neither slot nor the buffer moves.
+de_info "$DEX3" 101 0
+expect "the non-fuel box buffer before" "$DE_ENERGY" 0
+expect "the non-fuel box fuel slot before" "$DE_INPUT" empty
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $DEX3 101 0 container.0 with minecraft:diamond_sword 1" >/dev/null
+fray "$DEX3" 101 0 energy 5000
+fray "$DEX3" 101 0 progress 100
+ctl command "tick step 1" >/dev/null
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+de_info "$DEX3" 101 0
+expect "the non-fuel slot keeps the buffer" "$DE_ENERGY" 5000
+expect "the non-fuel slot keeps its item" "$DE_INPUT" "minecraft:diamond_sword"
+expect "the non-fuel output slot stays empty" "$DE_OUTPUT" empty
+expect "the failed start leaves the fallback rate" "$DE_RATE" 80
+DE_ITEMS=$(ctl command "data get block $DEX3 101 0 Items" | jq -r '.chat[0] // empty')
+echo "  items: $DE_ITEMS"
+expect "the saved non-fuel slot is untouched" "$(python3 "$PORT/tools/parse_disenchant.py" --slot0 "$DE_ITEMS")" "minecraft:diamond_sword|1"
+expect "the saved output slot is still empty" "$(python3 "$PORT/tools/parse_disenchant.py" --slot1 "$DE_ITEMS")" "none|0"
+echo "  non-fuel slot: buffer and both slots untouched, fallback rate 80 FE/t"
+
+# Counterfactual: an empty fuel slot cannot start either.
+de_info "$DEX4" 101 0
+expect "the empty box buffer before" "$DE_ENERGY" 0
+expect "the empty box fuel slot before" "$DE_INPUT" empty
+DE_BAR0=$DE_BAR
+ctl command "tick freeze" >/dev/null
+fray "$DEX4" 101 0 energy 5000
+fray "$DEX4" 101 0 progress "$DE_BAR0"
+ctl command "tick step 1" >/dev/null
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+de_info "$DEX4" 101 0
+expect "the empty slot keeps the buffer" "$DE_ENERGY" 5000
+expect "the empty fuel slot stays empty" "$DE_INPUT" empty
+expect "the empty output slot stays empty" "$DE_OUTPUT" empty
+expect "the failed start leaves the fallback rate" "$DE_RATE" 80
+echo "  empty slot: buffer and both slots untouched, fallback rate 80 FE/t"
+
+# The book branch: an enchanted book burns from its stored enchantments and
+# leaves a plain book in the output slot at the same computed pair.
+de_info "$DEX5" 101 0
+expect "the book box buffer before" "$DE_ENERGY" 0
+expect "the book box fuel slot before" "$DE_INPUT" empty
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $DEX5 101 0 container.0 with $DE_BOOK_SEED 1" >/dev/null
+fray "$DEX5" 101 0 energy 0
+fray "$DEX5" 101 0 progress 100
+ctl command "tick step 1" >/dev/null
+de_info_frozen "$DEX5" 101 0
+expect "the book box buffer one tick raises (the artefacts 160 FE/t rate)" "$DE_ENERGY" 160
+expect "the book box bar after the start tick reads burn-time minus one" "$DE_PROGRESS" 319
+expect "the book box rate" "$DE_RATE" 160
+expect "the book box fuel slot emptied" "$DE_INPUT" empty
+expect "the book box output slot holds a plain book" "$DE_OUTPUT" "minecraft:book"
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+DE_ITEMS=$(ctl command "data get block $DEX5 101 0 Items" | jq -r '.chat[0] // empty')
+echo "  items: $DE_ITEMS"
+expect "the saved book output slot holds one plain book" "$(python3 "$PORT/tools/parse_disenchant.py" --slot1 "$DE_ITEMS")" "minecraft:book|1"
+echo "  book operation: stored sharpness book x1 -> slot0 empty, slot1 plain book x1, buffer 0 -> 160 FE, progress 319/320"
+
+
+echo "PASS: a placed machine is empty with no sources and faces its placer; two sources condense 200 mB for exactly 1,000 FE and one condenses nothing; without 1,000 FE two sources give half for free; three and six sources give 300 and 600 mB; a nearly full tank stops at 16,000 mB while still spending the FE; the declared tank drains 400 mB of water through the fluid handler; and left alone the machine keeps condensing on its own 10-tick bar; the Core ids of these slices register and read back, the four frames place and read back, an unregistered item and block id are refused, and a frame broken in survival drops itself; the condensator crafts from the tags (#c:plastics, #c:gears/iron, machine_frame/pity) with the grid empty afterwards while slice 2's stand-ins stay empty, the pity frame and the three gears craft, all 16 lens recolours craft from the lens tag and c:dyes with the player's counts before and after, the mob duplicator crafts from #c:plastics and machine_frame/advanced, and the Mob Imprisonment Tool crafts from plastic and a ghast tear; a machine broken with 7,000 FE and 5,000 mB comes back with exactly those numbers on the item it dropped; a seated speed augment of 4 makes the bar fall four a tick where an empty slot falls one, a second speed augment is refused and stays in the hand, an efficiency augment of 0.8 shortens the bar to 80 with an 8-tick cooldown at the same 1,000 FE, and both augments travel on the machine's item; the dissolution chamber places and faces its placer, reads its own recipe type from this package's data (25 files), holds its own fluids in a declared tank the capability reports back, runs the white lens recipe in exactly 100 ticks for 9,000 FE and 250 mB of latex, does nothing with an empty tank and starts when 250 mB arrive, empties its output into a hopper and a barrel, runs the simple machine frame's 300 ticks at exactly 90 FE a tick, makes the advanced frame from #c:plastics, the crafted #c:gears/diamond gear and the simple frame, and a broken chamber carries its buffer and latex back on its item; and the latex chain: a fluid extractor works on the oak log behind it, giving 2 mB for free and 6 mB for 500 FE, nothing at all when the block behind it is stone, and — on its eighth hit — consuming the log into a stripped one and bursting 400 mB that drain back out of its declared tank, where a roll over its break chance moves nothing; a latex processing unit takes 1,000 mB of latex through the command path and 1,000 mB of water through the declared capability (which refuses the mod fluid, so no fluid move can fill it), turns 750 mB of latex and 500 mB of water into one dry rubber for 2,000 FE, a hopper feeds that rubber into a furnace which smelts it into one plastic, and a broken unit carries its latex, water and buffer back on its item; and the laser drill: placed above its ore base it faces up and finds it, reads the base's own ten-recipe table, resolves no ore in the End's biome and the emerald recipe at weight 1 in a mountain one, a lime lens raises that weight to 9, one completed base bar yields the recipe's emerald ore for exactly 1,000 FE while the same charge in the End's own biome yields nothing, and — with the add-on's own laser_drill_ore file and biome tag installed as its package ships them — the base's table reads 11/11 and that recipe runs, yielding one echo shard; a broken base carries its output slots back on its item; and the fluid laser base, under its own drill, answers no recipe without the wither its ether file names and leaves the tank empty while the drill still pays 1,000 FE, then with a wither in its box one completed bar yields 10 mB of industrialforegoing:ether_gas into the tank the declared capability reports, a second bar adds ten more, the tank drains through that capability, and the dissolution chamber runs its one carried recipe naming ether gas (supreme_machine_frame, 135 mB) to the product; and the mob slaughter factory: placed facing its placer it is empty, a bar with no mob in the working area kills nothing and spends no FE, a cow in the box is killed for 10 mB of meat and 200 mB of pink slime for exactly 400 FE (both tanks reported back by the declared capability), the same box with no FE leaves a villager alive and adds nothing, 5,000 FE then kills the villager for 400 mB of meat and 20 mB of pink slime, both tanks drain through the capability, the factory's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/pity, the pink slime block crafts from nine pink slime and gives them back shapeless and drops itself, a broken factory carries both tanks and its buffer back on its item, and the dissolution chamber runs the jar's only outputFluid recipe — 300 mB of pink slime and a glass pane for one pink slime ball and 150 mB of minecraft:water in its output tank; and the fluid laser base's dimension-and-depth pair: the lava recipe's band at depth 11 answers no recipe in the End (the dimension filter), in the Nether at depth 0 it answers none and leaves an empty tank, and at depth 11 in the Nether one completed bar of the drill fills the tank with 100 mB of minecraft:lava, reported by the declared capability, for 1,000 FE; and the mob crusher: placed facing its placer it is empty, a bar with no mob spends nothing, a cow in its box is killed for its own experience at 20 mB a point (1-3 points, so 20, 40 or 60 mB) for exactly 50 FE, its loot lands in the machine's 18-slot output instead of the floor and a hopper under it pulls that loot into a barrel, the same box with no FE leaves the cow alive and adds nothing, the crusher's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/advanced, and a broken crusher carries its essence, its buffer and its last kill's experience back on its item; and the mob duplicator: its tool captures a cow and the machine reads its type and 120 mB cost, one operation with 120 mB in the tank spawns exactly one cow for 5,000 FE, the same box with 0 essence spawns nothing and spends no FE, 33 cows in the working area refuse the attempt while holding both the charge and the essence, the tool releases its cow on a block face and empties itself, and a broken duplicator's item carries its buffer and tank while its tool drops beside it; and the Mob Imprisonment Tool crafts from #c:plastics and a ghast tear; and the animal rancher: placed facing its placer it is empty with its working area the single block behind it, a cow there fills its 8,000 mB tank with 1,000 mB of industrialforegoing:milk and the declared capability reports it, for exactly 400 FE; a red sheep there gives one wool of its colour into the 15-slot output (the pinned nextInt(3) of 0) and is left with Sheared: 1b, so the same box again produces nothing and spends nothing; an empty box spends nothing and rests the bar full; 399 FE refuses a cow it could otherwise milk; a squid's black dye needs a free output slot, four passing draws and 400 FE (a full container and four failing draws each refuse it); the tank drains 1,000 mB of milk through the declared capability; and a broken rancher's item carries its buffer and tank while its output drops beside it; and the Animal Rancher crafts from #c:plastics, a bucket, shears, #c:gears/gold and machine_frame/pity; and the review's four: a broken latex processing unit's item carries its own machine data and no Items while the five dry rubber in its slots drop themselves, a named stack keeps its name and its count when a cow's plain beef arrives (and a named, damaged sword beside it keeps its 17), a full output container puts the cow's reward on the floor instead of losing it, and a fluid laser base at depth 300 runs no recipe and leaves the wither in its box at full health; and the sewage chain: a sewer places facing its placer with an empty tank, an empty pen adds no sewage and spends no FE, one NoAI cow in the block above adds exactly 50 mB of industrialforegoing:sewage (reported by the block entity and the declared capability) for 20 FE, and the composter turns 1,000 mB of sewage into one industrialforegoing:fertilizer in its 12-slot output over 100 ticks for 4,000 FE; and the plant fertilizer: placed facing its placer it points at the single block behind it, an equally powered box with no fertilizer leaves a cocoa crop at age 0 and keeps all 10,000 FE, and one fertilizer grows the crop exactly 0 -> 1 on a 50-tick bar for exactly 1,000 FE, consumes the one input and rests at the floor(50 * 0.25) = 12-tick cooldown; the plant gatherer harvests the mature wheat behind it into its 15-slot output for exactly 400 FE and leaves an immature crop untouched; and the plant sower: its own shaped recipe crafts from #c:plastics, a flower pot, pistons, a pity frame, redstone and #c:gears/iron, it places facing its placer and points two blocks above itself with the soil one above, one wheat seed there plants minecraft:wheat[age=0] for exactly 1,000 FE and consumes the seed, an empty input with power leaves the cell and the farmland as they were but still spends the artefact's 20 FE powered miss, and an uncharged buffer plants nothing and spends nothing; and the fluid placer writes one bucket of water into its pointed cell for exactly 1,000 FE, draining 1,000 mB from its declared tank and resting 100 ticks, while an empty tank leaves the cell, the tank and the FE untouched; and the block placer places one minecraft:stone from its 18-slot input into the cell opposite its facing for exactly 1,000 FE and a 100-tick rest, consuming the one stone, while an empty input leaves the cell and the FE untouched; and the block breaker breaks one minecraft:stone in the cell opposite its facing into container.0 of its 18-slot output for exactly 1,000 FE and a 100-tick rest, leaving air behind, while an empty cell leaves the cell, the output and the FE untouched; and the fluid collector clears one water source in the cell opposite its facing, forces 1,000 mB of minecraft:water into its declared 16,000 mB drain-only tank for exactly 1,000 FE and a 100-tick rest (the saved fluids list reads the same id and amount), while a cell with no source leaves the cell, the tank and the FE untouched; the fluid sieving machine places with its four-way subfacing, seeds 8,000 mB of fermented ore meat, and one 40-FE tick consumes one sand, drains 100 mB and inserts the artefact's declared minecraft:redstone x1 into container.0, while an empty tank leaves the buffer, tank, sand and output untouched; the washing factory places with its four-way subfacing, seeds 8,000 mB of meat and one raw iron, and one 60-FE tick drains 100 mB of meat and inserts 100 mB of the artefact's declared raw ore meat, while an empty slot leaves the buffer and both tanks untouched; the fermentation station places with its four-way subfacing, seeds 4,000 mB of raw ore meat, and one 40-FE tick drains the whole sealed tank and inserts 8,000 mB of the artefact's declared fermented ore meat, while an empty input leaves the buffer and all three tanks untouched; the magma mycelial generator places with its four-way subfacing, seeds 1,000 mB of lava, and one primed tick drains the artefacts 250 mB field and raises the buffer by exactly 50 FE at the plain rate (100 FE with one redstone dust from its slot, which it consumes), while an empty tank leaves the buffer and tank untouched and only sets the fallback rate; and the furnace mycelial generator places with its four-way subfacing, seeds two coal, and one primed tick consumes one coal (the saved slot reads 2 -> 1), raises the buffer by exactly 80 FE and reads the bar at burn-time minus one (1599/1600), while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate; and the ender mycelial generator places with its four-way subfacing, seeds two ender pearls, and one primed tick consumes one pearl (the saved slot reads 2 -> 1), raises the buffer by exactly 40 FE and reads the bar at 1599/1600, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate; and the explosive mycelial generator places with its four-way subfacing, seeds two gunpowder, and one primed tick consumes one gunpowder (the saved slot reads 2 -> 1), raises the buffer by exactly 160 FE and reads the bar at 399/400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the frosty mycelial generator places with its four-way subfacing, seeds two snowballs, and one primed tick consumes one snowball (the saved slot reads 2 -> 1), raises the buffer by exactly 5 FE and reads the bar at 399/400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the halitosis mycelial generator places with its four-way subfacing, seeds two dragon breath, and one primed tick consumes one dragon breath (the saved slot reads 2 -> 1), raises the buffer by exactly 40 FE and reads the bar at 11999/12000, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the pink mycelial generator places with its four-way subfacing, seeds two pink dye, and one primed tick consumes one pink dye (the saved slot reads 2 -> 1), raises the buffer by exactly 135 FE and reads the bar at 68/69, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the netherstar mycelial generator places with its four-way subfacing, seeds two nether stars, and one primed tick consumes one nether star (the saved slot reads 2 -> 1), raises the buffer by exactly 4000 FE and reads the bar at 2399/2400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the death mycelial generator places with its four-way subfacing, seeds two rotten flesh, and one primed tick consumes one rotten flesh (the saved slot reads 2 -> 1), raises the buffer by exactly 20 FE and reads the bar at 199/200, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the rocket mycelial generator places with its four-way subfacing, seeds two plain rockets, and one primed tick consumes one rocket (the saved slot reads 2 -> 1), raises the buffer by exactly 60 FE and reads the bar at 79/80, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the crimed mycelial generator places with its four-way subfacing, seeds two crimson fungus, and one primed tick consumes one crimson fungus (the saved slot reads 2 -> 1), raises the buffer by exactly 20 FE and reads the bar at 199/200, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the meatallurgic mycelial generator places with its four-way subfacing, seeds two iron ingots and 1,000 mB of meat, and one primed tick consumes one ingot (the saved slot reads 2 -> 1) and drains 250 mB of meat (the saved tank reads 1000 -> 750 mB), raises the buffer by exactly 200 FE and reads the bar at 399/400, while a non-fuel stone in the slot, an empty slot or an empty tank leaves the buffer, tank and slot untouched and only sets the fallback rate 80 FE/t; and the culinary mycelial generator places with its four-way subfacing, seeds two cooked beef, and one primed tick consumes one cooked beef (the saved slot reads 2 -> 1), raises the buffer by exactly 1024 FE and reads the bar at 1279/1280, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the potion mycelial generator places with its four-way subfacing, seeds one strong-strength potion, and one primed tick replaces it with one glass bottle (the saved slot reads glass_bottle x1), raises the buffer by exactly 40 FE and reads the bar at 1879/1880, while a seeded pair shrinks 2 -> 1 and a non-potion stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the disenchantment mycelial generator places with its four-way subfacing, seeds one sharpness sword, and one primed tick empties the fuel slot and leaves one plain sword in its output slot (the saved slots read empty + sword x1), raises the buffer by exactly 160 FE and reads the bar at 319/320, while a seeded pair empties whole, a plain sword or an empty slot leaves the buffer and both slots untouched and only sets the fallback rate 80 FE/t, and a stored-sharpness enchanted book leaves a plain book"

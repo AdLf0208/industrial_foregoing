@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "minecraft:book",
+    "C": "minecraft:grindstone",
+    "M": "#industrialforegoing:machine_frame/advanced",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "BBB",
+    "BCB",
+    "RMR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:mycelial_disenchantment"
+  },
+  "type": "minecraft:crafting_shaped"
+}

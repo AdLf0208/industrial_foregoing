@@ -1,14 +1,14 @@
-# Package receipt — industrialforegoing 0.2.38
+# Package receipt — industrialforegoing 0.2.39
 
 | field | value |
 |---|---|
-| version | `0.2.38` |
+| version | `0.2.39` |
 | file | `industrialforegoing.hmod` |
-| bytes | 760,256 |
-| sha256 | `95a5f79581589dda1f85e2eb94b3b9bb8425a855e53587fcd4956963e3bb8663` |
+| bytes | 777,537 |
+| sha256 | `7dfd74ad9a9ee3e546c47c43cbd856bd58cd0e375160c6d259e703cba12f80cc` |
 | source | this tag — the tree here is the source that produced the archive |
 | game | 26.3 |
-| horizon | `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` |
+| horizon | `7ec3f5b46c2cd06bff377e8080bffef3e7edff19` |
 | horizon-mixins | `e59da9094f0c2fdda6c627fe9eff22dec6a906f0` |
 
 ## Verification of these exact bytes

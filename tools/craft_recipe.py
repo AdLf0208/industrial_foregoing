@@ -441,6 +441,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the disenchantment mycelial generator (BBB/BCB/RMR, books, a grindstone, an advanced frame and redstone)",
+        "industrialforegoing:mycelial_disenchantment",
+        1,
+        [
+            ("minecraft:book", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:grindstone", 1, ["104"]),
+            ("industrialforegoing:machine_frame_advanced", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 
