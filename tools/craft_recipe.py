@@ -408,6 +408,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the crimed mycelial generator (BBB/BCB/RMR, nether wart blocks, crimson fungus, an advanced frame and redstone)",
+        "industrialforegoing:mycelial_crimed",
+        1,
+        [
+            ("minecraft:nether_wart_block", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:crimson_fungus", 1, ["104"]),
+            ("industrialforegoing:machine_frame_advanced", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 

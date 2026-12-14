@@ -6006,22 +6006,219 @@ in `bar()` kept).
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 35 — the rocket mycelial generator: `writing-plans` for the FG phase and the pure/glue split cloned from slice 34's death surfaces with the numbers re-gated; `test-driven-development` for the 18 red pure rules (`3 passed, 18 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure and forwarded e2e failure (each logged, each the only scoped-local retry for its exact step), for re-gating the skim's firework row against the fields at `ce2852db` (plain rocket 80t@60 computed, not a fixed table; predicate is component presence — rocket item plus a present effective fireworks component — not an exact item, not `calculate > 0`, not a path substring; `calculate`'s non-fuel row is `Pair.of(0, 0)`, unreachable through the predicate and not coincident with the empty-slot fallback; no crafting-remainder branch; the block id is `mycelial_rocket`, not the brief's `mycelial_firework`; `onTick` IS overridden, scoped out as deviation 132), and for the prototype-elided plain rocket, whose effective component the glue reads through `item_default_component` rather than the patch alone; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the twenty-ninth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the present `onTick` stated as a scoped deviation rather than dropped); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+## Slice 36 — the Crimed Mycelial Generator (0.2.35, 2026-12-14, SDK 11cd443)
+
+**The slice: gap 9's crimed tier** — the fifteenth of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after rocket (slice 35). Tier **machines**: one block
+entity, an extract-only FE buffer it fills, a one-slot fuel container, a server tick and a
+four-way placement Part — no tank (SLOT-only), no renderer, menu or new hook.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-crimed-slice36.log`
+
+Upstream at `ce2852db4b34af3ab1b9637cff0b327d4bb561d5` (scratch clone read, then deleted; no
+Java copied); the table was re-gated from `CrimedGeneratorType`'s fields (lines 48–128), not
+inherited from the slice-26 skim prose. Unlike rocket, the brief's expected id survived the
+artefact:
+
+- **The block id is `industrialforegoing:mycelial_crimed`**: `getName()` returns `"crimed"`,
+  and the lang (`Crimed Mycelial Generator`), generated blockstate, models and recipe all say
+  `mycelial_crimed`.
+- **The predicate FORM is `calculate > 0`** (the frosty/death form, slices 30/34):
+  `(stack, slot) -> calculate(stack).getLeft() > 0` over a fixed ten-item **table** — not a
+  single exact item (netherstar/halitosis), not component presence (rocket), not a
+  registry-path substring (pink), and not a computed pair (rocket): seven flora items
+  (`crimson_fungus`, `crimson_roots`, `weeping_vines`, `warped_fungus`, `warped_roots`,
+  `nether_sprouts`, `twisting_vines`) at `Pair.of(10 * 20, 20)`, `shroomlight` at
+  `Pair.of(10 * 20, 40)`, and `nether_wart_block`/`warped_wart_block` at
+  `Pair.of(20 * 20, 40)`; anything else is `Pair.of(0, 80)`. `getRecipes()` enumerates the
+  same ten items through `calculate`, corroborating the table.
+  `getTimeAndPowerGeneration` copies the stack and `shrink(1)`s — **no crafting-remainder
+  branch** (the pin's `item_crafting_remainder` surface is present but unused by this tier);
+  an empty slot is `Pair.of(0, 80)`, so the failed-start fallback rate is exactly **80 FE/t**;
+  slot size 64.
+- Dead-row check (the frosty lesson): `calculate`'s non-fuel row `Pair.of(0, 80)` is
+  unreachable through the predicate (`calculate > 0` admits only the ten fuel rows) and it
+  **coincides exactly** with the empty-slot fallback — same zero ticks, same 80 FE/t rate. A
+  bypassed non-fuel therefore differs upstream-vs-port only in the shrink: upstream's literal
+  burn start would shrink one stone for that zero-length burn, while this port enforces the
+  predicate at burn start (deviation 133), leaving a bypassed non-fuel untouched at the same
+  fallback. Unlike rocket's `Pair.of(0, 0)` row (slice 35), the bar **and** the rate agree
+  here; only the shrink of a bypassed item differs, invisible in normal play.
+- `CrimedGeneratorType.onTick` is **not overridden** (the interface default is a no-op) —
+  unlike firework/netherstar/death there is no aura to scope out, stated here rather
+  than carried as a deviation.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`; `MycelialGeneratorBlock`:
+  `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe `BBB/BCB/RMR` with `B` nether
+  wart block, `C` crimson fungus, `M` machine frame advanced, `R` redstone (generated jar
+  recipe agrees).
+- SLOT-only tier, so **no fuel-fluid declared-keys check applies** and no tank is declared.
+  Slimey untouched (deviation 108).
+- Pin surfaces per part at `11cd443` — item identity for the ten fuels via `Host::item_key` +
+  `ItemKey` equality (the `calculate > 0` form resolves the whole table through the registry,
+  death's four-item precedent), `ItemStack::shrink`, BE type, `block_energy`,
+  `block_container`, four-way Part, tick Part, item carry, harness commands — all present;
+  `item_crafting_remainder` is present but unused by this tier (upstream shrinks plainly). No
+  component read is needed, so slice 35's `item_default_component` elision route does not
+  apply. No `blocked(<symbol>)`.
+
+### TDD, in order (red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/crimed.rs`, `fuel_for`/`can_start`/`tick`/`consume_fuel` bodies `todo!()`):
+  `sdk-test-red-slice36.log` — **3 passed, 14 failed** (crimed-filtered forwarded run), every
+  failure `not yet implemented`.
+
+Green: **666 passed, 0 failed** (644 before + 17 pure + 4 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean on the forwarded re-check after the scoped-local apply that
+followed the forwarded `fmt --check` failure (the logged diffs are in `ladder-fmt-slice36.log`,
+the apply in `ladder-fmt-apply-slice36.log`, the clean re-check in `ladder-fmt-slice36b.log`);
+`tools/verify_content.py` **671 content files OK** (661 before + 10 crimed files).
+`src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-35 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 666 passed, 0 failed (`ladder-test-slice36.log`) |
+| fmt | forwarded `fmt --check` failed (diffs logged); scoped-local apply; forwarded re-check clean (`FMT-CLEAN`) | `ladder-fmt-slice36.log`, `ladder-fmt-apply-slice36.log`, `ladder-fmt-slice36b.log` — the only scoped-local ladder step besides the e2e game legs |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice36.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 712,944 B (`ladder-build-slice36.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.35 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice36.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice36.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice36.log`) |
+| verify_content | local python | 671 content files OK (`ladder-verifycontent-slice36.log`) |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice36.log`); `libindustrialforegoing.so` carries `mycelial_crimed` (7 strings) and `Crimed Generator at` (2) |
+| e2e (first attempt) | forwarded `e2e` | failed at the e2e step itself on the far box (logged, `e2e-slice36-default-forwarded.log`, `CTL is unset`, `EXIT:1`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26–35 — the scoped-local e2e step this slice |
+
+No other forwarded step failed. No `--locked` was used this slice (the forwarded test/clippy
+steps ran `--offline` unlocked, slice 33's precedent, without a refusal).
+
+### Harness flakes this slice (all kept as named logs, no assertion weakened)
+
+Two defects were mine and are fixed at the harness, never in the package: the first FH
+insertion **replaced** the FG block instead of appending after it (run kept as
+`e2e-slice36-default-noFG-flake.log`, FG restored by inverse transform), and the restoration
+initially left bare `CMX` references in `fw_arena` (run kept as
+`e2e-slice36-default-flakeFG.log`, fixed by completing the rename). The documented phase-C
+source-count race failed three default attempts and two selftest attempts (kept as
+`e2e-slice36-default-flakeC{,2,3}.log` and `e2e-slice36-selftest-crimed-flakeC{,2}.log`), and
+the laser-aim flake failed one (`e2e-slice36-default-flakeAim.log`); every re-run was the
+identical script and binary with no expected number relaxed.
+
+### In game — phase FH (same default run as FG, FF, EE, ED, EC, EB, EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice36-default.log`), `PASS` + `EXIT:0`:
+
+```
+  Crimed Generator at [552, 101, 0]: 20/100000 FE, progress 199/200, rate 20 FE/t, facing west, input minecraft:crimson_fungus, t=15487
+  items: 552, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:crimson_fungus"}]
+  one operation: crimson_fungus 2 -> 1, buffer 0 -> 20 FE, progress 199/200
+  Crimed Generator at [556, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=15515
+  items: 556, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  Crimed Generator at [560, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input empty, t=15548
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+The saved slot is read back with `data get block … Items` in the leg (2 -> 1 crimson fungus).
+FG stayed green in the same run (`firework_rocket 2 -> 1, buffer 0 -> 60 FE, progress 79/80`),
+as did FF (`rotten_flesh 2 -> 1, buffer 0 -> 20 FE, progress 199/200`), EE (`nether_star 2 -> 1,
+buffer 0 -> 4000 FE, progress 2399/2400`), ED (`pink_dye 2 -> 1, buffer 0 -> 135 FE, progress
+68/69`), EC, EB, EA (`gunpowder 2 -> 1, buffer 0 -> 160 FE, progress 399/400`), DZ (`ender pearl
+2 -> 1, buffer 0 -> 40 FE, progress 1599/1600`), DY (`coal 2 -> 1, buffer 0 -> 80 FE, progress
+1599/1600`), DX (`lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500`) and DW
+(`raw_ore_meat 4000 -> 0 mB, fermented_ore_meat 0 -> 8000 mB, buffer 40 -> 0 FE`), and the crimed
+recipe's craft case in phase K (`mycelial_crimed x1` from five nether wart blocks, a crimson
+fungus, the advanced frame and two redstone, every ingredient consumed).
+
+Counterfactual: `SELFTEST=crimed` inverts FH's expected buffer rise to 21 FE —
+`FAIL: the buffer one generating tick raises (the artefacts 20 FE/t crimson-fungus rate) is 20, expected 21`
+directly above `EXIT:1` (`e2e-slice36-selftest-crimed.log`), the FAIL verdict directly above
+`EXIT:1` (the audit slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation
+in `bar()` kept).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_crimed` (block + item) | `tested` — FH places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — FH: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — FH reads 0 → 20 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot fuel container, predicate `calculate > 0` over ten exact items | `tested` — FH crimson-fungus leg consumes one of two (saved `Items` read back); the stone leg leaves stone ×3 and the buffer untouched |
+| burn start: one fuel item for its table pair (flora 200@20, shroomlight 200@40, wart blocks 400@40) | `tested` — FH primed tick reads progress 199/200 at rate 20; all three rows' primed starts, full burns and the ten-item table `unit-tested` |
+| shrink-only consumption (no crafting remainder) | `tested` — upstream `CrimedGeneratorType` shrinks by one with no remainder branch; the glue's `stack.shrink(1)` is the whole rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — FH non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_crimed x1` from five nether wart blocks, a crimson fungus, `#industrialforegoing:machine_frame/advanced` and redstone, consuming every ingredient |
+| `onTick` | none upstream — `CrimedGeneratorType` does not override the interface's no-op default (gate log); nothing to port, no deviation |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 134 (as 105/110/112/114/117/120/123/125/128/131) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other five mycelial tiers | `not ported` — gap 9 narrowed to them (Culinary, Potion, Disenchantment, Meatallurgic, and Slimey on deviation 108); the slice-26 gate log lists each tier's fuel and rate |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+133. **The slot predicate is enforced at burn start.** As deviations 109/111/113/116/119/121/
+    124/127/130: upstream's literal `canStart` counts any stacked item (`count > 0`) and its
+    `getTimeAndPowerGeneration` shrinks one before calling `calculate`; its slot filter
+    (`calculate > 0` over the ten fuels) is what keeps a non-fuel out in normal play. A stone
+    that reached the slot by another path would be shrunk for a `Pair.of(0, 80)` burn upstream
+    — zero ticks at 80 FE/t. This port instead requires a fuel row to start
+    (`Machine::can_start`), so a bypassed non-fuel is left in the slot untouched and the failed
+    start takes the empty-slot fallback `Pair.of(0, 80)` — stated exactly (here the unstated
+    upstream burn and this port agree on the zero-length bar **and** the 80 FE/t rate; they
+    differ only in whether the bypassed item shrinks, which no normal play can observe). A
+    user notices nothing in normal play.
+134. **No neighbour FE push.** As deviations 105/110/112/114/117/120/123/125/128/131: the buffer
+    is declared extract-only on every face but the tick does not push into neighbouring
+    storages.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.35` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **712,944 B**, 739 entries, no packed `Cargo.lock` |
+| SHA-256 | `35e0638815f941ded814ba889d36cc8b1bad6f26afe6993960809935ec689a25` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.35 update
+
+> Adds the **Crimed Mycelial Generator** (`industrialforegoing:mycelial_crimed`), the fifteenth
+> tier of the sixteen mycelial generators and a SLOT-only sibling of slice 35's rocket tier: a
+> four-way generator with a 100,000 FE buffer it fills (nothing may be pushed into it) and one
+> fuel slot whose predicate is `calculate > 0` over ten exact nether-flora items in three rows
+> — seven flora fuels at 200 ticks and 20 FE a tick, shroomlight at 200 ticks and 40 FE a tick,
+> and the two wart blocks at 400 ticks and 40 FE a tick — shrinking one fuel item at burn start
+> with no crafting remainder. Proven in game: seeded with two crimson fungus and a primed full
+> bar, one tick shows the saved slot at one fungus, the buffer at exactly 20 FE and the bar at
+> 199 of 200; a stone in the slot or an empty slot leaves buffer and slot untouched at the
+> 80 FE/t fallback rate; and its shaped recipe (five nether wart blocks, a crimson fungus, the
+> advanced frame, redstone) crafts in the table. Upstream declares no onTick aura for this
+> tier. The other five tiers are not ported. `src/runtime.rs` is unchanged, byte for byte; the
+> new pure rules live in `src/crimed.rs` and the glue in `src/crimednet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.35 to the retained MR
+> is the orchestrator's step (the publisher resolves it; 0.2.34 was just published).
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 36 — the crimed mycelial generator: `writing-plans` for the FH phase and the pure/glue split cloned from slice 34's death surfaces (the same `calculate > 0` predicate form) with the numbers re-gated; `test-driven-development` for the 14 red pure rules (`3 passed, 14 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure and forwarded e2e failure (each logged, each the only scoped-local retry for its exact step), for re-gating the skim's crimed row against the fields at `ce2852db` (ten fuels in three rows — flora 200@20, shroomlight 200@40, wart blocks 400@40 — not a computed pair; predicate is `calculate > 0`, not an exact item, not component presence, not a path substring; `calculate`'s unknown row is `Pair.of(0, 80)`, unreachable through the predicate and coincident with the empty-slot fallback, so the enforced-predicate difference is shrink-only; no crafting-remainder branch; no `onTick` override), for the two harness defects of this slice kept as named logs (the FH insertion that replaced FG, restored by inverse transform; the incomplete rename that left bare `CMX` in `fw_arena`), and for the phase-C and laser-aim flakes kept as named logs with no assertion weakened; `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the thirtieth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the SLOT-only no-tank check, the absent `onTick` stated rather than carried as a deviation); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Crimed mycelial tier** (`industrialforegoing:mycelial_crimed`) — gap 9 narrowed by
-slice 35 to the other six tiers, and the fifteenth in `IMycelialGeneratorType.TYPES`, next
-after rocket. It fits **machines** reusing the SLOT-only generator surfaces (block entity type,
-extract-only buffer, one-slot container, four-way Part, tick) with `CrimedGeneratorType`'s
-table (fields to re-gate at `ce2852db` in the slice: its slot predicate's FORM — exact item,
-`calculate > 0`, component presence, or path/tag match — its fuel rows, any crafting-remainder
-branch, the fallback, and any `onTick`; the slice-26 skim's row is a guess until re-gated, as
-rocket's was). Gate first per part at `11cd443` (SLOT-only — no fuel-fluid declared-keys check),
-then TDD red. The in-game assertion would seed two of the gated fuel item, prime the bar full
+**The Meatallurgic mycelial tier** — gap 9 narrowed by slice 36 to the other five tiers, and
+the sixteenth (last) in `IMycelialGeneratorType.TYPES`, next after crimed. It fits **machines**
+reusing the generator surfaces (block entity type, extract-only buffer, four-way Part, tick;
+whether it is SLOT-only or also takes a tank input is to be re-gated from its fields at
+`ce2852db`, with the fuel-fluid declared-keys check if it declares a tank) with
+`MeatallurgicGeneratorType`'s table (fields to re-gate in the slice: its slot/tank predicate
+FORM — exact item, `calculate > 0`, component presence, or path/tag match — its fuel rows, any
+crafting-remainder branch, the fallback, and any `onTick`; the slice-26 skim's row is a guess
+until re-gated, as crimed's was). Gate first per part at `11cd443`, then TDD red. The in-game
+assertion would seed two of the gated fuel (item or fluid, per the gate), prime the bar full
 under tick freeze, step one tick, and assert from the parsed `info` line plus `data get block`
-that the slot fell by one (2 -> 1), the buffer rose by exactly the gated rate and the bar reads
-burn-time minus one; a non-fuel or empty slot leaves buffer, slot and bar untouched at the
-gated fallback rate (stated from the artefact, with the dead-row check frosty taught);
-`SELFTEST=crimed` inverts the expected buffer delta.
+that the slot fell by one (or the tank drained by the gated amount), the buffer rose by exactly
+the gated rate and the bar reads burn-time minus one; a non-fuel or empty input leaves buffer,
+input and bar untouched at the gated fallback rate (stated from the artefact, with the dead-row
+check frosty taught); `SELFTEST=meatallurgic` inverts the expected buffer delta.
 (Slimey, the second tier in `TYPES`, still waits on deviation 108's undeclared milk fluid
 key; untouched.)
 
