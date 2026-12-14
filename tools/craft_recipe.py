@@ -419,6 +419,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the culinary mycelial generator (BBB/BCB/RMR, #c:crops wheat, a cooked beef, a simple frame and redstone)",
+        "industrialforegoing:mycelial_culinary",
+        1,
+        [
+            ("minecraft:wheat", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:cooked_beef", 1, ["104"]),
+            ("industrialforegoing:machine_frame_simple", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 

@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "#c:crops",
+    "C": "minecraft:cooked_beef",
+    "M": "#industrialforegoing:machine_frame/simple",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "BBB",
+    "BCB",
+    "RMR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:mycelial_culinary"
+  },
+  "type": "minecraft:crafting_shaped"
+}

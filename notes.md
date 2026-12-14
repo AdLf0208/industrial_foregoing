@@ -6392,24 +6392,201 @@ delegation in `bar()` kept).
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 37 — the meatallurgic mycelial generator: `writing-plans` for the FI phase and the pure/glue split cloned from magma's tank surfaces and crimed's slot surfaces with the numbers re-gated; `test-driven-development` for the 11 red pure rules (`2 passed, 11 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure and forwarded e2e failure (each logged, each the only scoped-local retry for its exact step), for re-gating the skim's meatallurgic row against the fields at `ce2852db` (dual-input tier re-gated, not SLOT-only: tank >= 250 mB of `industrialforegoing:meat` AND a `c:ingots`-tag item in the slot, one fixed `Pair.of(20 * 20, 200)`, no calculate table, no crafting-remainder branch, no `onTick` override; the JEI listing's 100 FE/t set aside for the field's 200), for the parent `c:ingots` tag this package now declares (26.3 ships no c tags), and for the recipe dropped over its undeclared meat bucket centre (deviation 137, the slice-24 pattern); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the thirty-first pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the tank declared-keys check, both predicates enforced at burn start recorded as deviation 135); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+## Slice 38 — the Culinary Mycelial Generator (0.2.37, 2026-12-14, SDK 11cd443)
+
+**The slice: gap 9's culinary tier** — the third of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after meatallurgic (slice 37). Tier **machines**: one
+block entity, an extract-only FE buffer it fills, a one-slot food container, a server tick
+and a four-way placement Part — the **SLOT-only computed** tier, not dual-input and not tank.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-culinary-slice38.log`
+
+Upstream at `ce2852db4b34af3ab1b9637cff0b327d4bb561d5` (scratch clone read, then deleted —
+verified gone; no Java copied); the table was re-gated from `CulinaryGeneratorType`'s fields
+(lines 51–122), not inherited from the slice-26 skim prose:
+
+- **The block id is `industrialforegoing:mycelial_culinary`**: `getName()` returns
+  `"culinary"`, and the lang ("Culinary Mycelial Generator"), block/item models and textures
+  all say `mycelial_culinary`.
+- **SLOT only.** `getInputs()` is `[Input.SLOT]` and `getTankInputPredicates()` is empty —
+  no tank is declared by this tier, so the declared-keys check does not apply (there is no
+  fuel fluid to declare).
+- **Slot predicate FORM is effective food-component presence**: `(stack, slot) ->
+  stack.getFoodProperties(null) != null` (line 66) — any item whose stack carries a
+  `minecraft:food` component qualifies. Not an exact item, not a tag, not `calculate > 0`,
+  not a path substring.
+- **The fuel pair is computed per item**, not a fixed table (`calculate`, lines 109–113):
+  food present -> `Pair.of(nutrition * 160, (int) (saturation * 80))`; food absent ->
+  `Pair.of(0, 0)`. Cooked beef (nutrition 8, saturation 12.8) is `Pair.of(1280, 1024)`.
+  One item is shrunk at burn start, **no crafting-remainder branch** (the pin's
+  `item_crafting_remainder` surface is present but unused by this tier). Fallback
+  `Pair.of(0, 80)`; slot size 64.
+- `CulinaryGeneratorType.onTick` is **not overridden** (the interface default is a no-op) —
+  no aura to scope out, stated here rather than carried as a deviation.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`; `MycelialGeneratorBlock`:
+  `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe `BBB/BCB/RMR` with `B` the
+  `c:crops` tag, `C` cooked beef, `M` machine frame simple, `R` redstone — carried (phase K
+  crafts it from wheat, which this package's declared `c:crops` contains; deviation 140).
+- Pin surfaces per part at `11cd443` — effective food component via the stack's own
+  `minecraft:food` patch value, nothing when the patch removes it, else
+  `host.item_default_component(item, "minecraft:food")` (the fireworknet precedent, slice
+  35), `ItemStack::shrink`, BE type, `block_energy`/`block_container`, four-way Part, tick
+  Part, item carry, harness commands — all present. No `blocked(<symbol>)`. Slimey untouched
+  (deviation 108).
+
+### TDD, in order (red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/culinary.rs`, `calculate`/`fuel_for`/`from_saved`/`can_start`/`tick`/
+  `consume_fuel` bodies `todo!()`): `sdk-test-red-slice38.log` — **2 passed, 16 failed**
+  (culinary-filtered forwarded run), every failure `not yet implemented`.
+
+Green: **711 passed, 0 failed** (687 before + 18 pure + 5 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean on the forwarded re-check after the scoped-local apply that
+followed the forwarded `fmt --check` failure (the logged diffs are in
+`ladder-fmt-slice38.log`, the apply in `ladder-fmt-apply-slice38.log`, the clean re-check
+in `ladder-fmt-slice38b.log`); `tools/verify_content.py` **691 content files OK** (680
+before + 11 culinary files). `src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-37 bar kept)
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 711 passed, 0 failed (`ladder-test-slice38.log`) |
+| fmt | forwarded `fmt --check` failed (diffs logged); scoped-local apply; forwarded re-check clean | `ladder-fmt-slice38.log`, `ladder-fmt-apply-slice38.log`, `ladder-fmt-slice38b.log` — the only scoped-local ladder step besides the e2e game legs |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice38.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 742,179 B (`ladder-build-slice38.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.37 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice38.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice38.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice38.log`) |
+| verify_content | local python | 691 content files OK (`ladder-verifycontent-slice38.log`) |
+| launcher build | `launcher-game.sh build` | exit 0 (`ladder-launcher-slice38.log`); `libindustrialforegoing.so` carries `mycelial_culinary` (7 strings) and `Culinary Generator at` (2) |
+| e2e (first attempts) | forwarded `e2e` | failed at the e2e step itself on the far box both legs (logged, `e2e-slice38-default-forwarded.log`, `e2e-slice38-culinary-forwarded.log`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26–37 — the scoped-local e2e step this slice |
+
+No other forwarded step failed. No `--locked` was used this slice (the forwarded test/clippy
+steps ran `--offline` unlocked, slice 33's precedent, without a refusal).
+
+### In game — phase FJ (same default run as FI, FH, FG, FF, EE, ED, EC, EB, EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice38-default.log`), `PASS` +
+`EXIT:0`:
+
+```
+  Culinary Generator at [584, 101, 0]: 1024/100000 FE, progress 1279/1280, rate 1024 FE/t, facing west, input minecraft:cooked_beef, t=17974
+  items: 584, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:cooked_beef"}]
+  one operation: cooked_beef 2 -> 1, buffer 0 -> 1024 FE, progress 1279/1280
+  Culinary Generator at [588, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=18006
+  items: 588, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+The saved slot is read back with `data get block … Items` in the leg (cooked_beef 2 -> 1).
+FI stayed green in the same run (`iron_ingot 2 -> 1, meat 1000 -> 750 mB, buffer 0 -> 200
+FE, progress 399/400`) and FH likewise (`crimson_fungus 2 -> 1, buffer 0 -> 20 FE, progress
+199/200`), as did FG (`firework_rocket 2 -> 1, buffer 0 -> 60 FE, progress 79/80`), FF, EE,
+ED, EC, EB, EA, DZ, DY, DX (`lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress 499/500`) and
+DW. The FJ insertion was appended after FI and the FI/FH neighbours re-verified present and
+green in the same run (the crimed/meatallurgic insertion lesson); the shaped recipe crafts
+in phase K (`mycelial_culinary x1` from five wheat, a cooked beef, the simple frame and
+redstone, consuming every ingredient). One earlier default attempt is kept as
+`e2e-slice38-default-flake-launcher.log`: another session rebuilt the launcher exports
+mid-run and one `ctl` call found `horizon-ctl` momentarily missing — environmental, the
+orange lens recolour had already passed; the canonical log above is the re-run on unchanged
+bytes.
+
+Counterfactual: `SELFTEST=culinary` inverts FJ's expected buffer rise to 1025 FE —
+`FAIL: the buffer one generating tick raises (the artefacts 1024 FE/t cooked-beef rate) is
+1024, expected 1025` directly above `EXIT:1`
+(`e2e-slice38-selftest-culinary.log`), the FAIL verdict directly above `EXIT:1` (the audit
+slice's `fail()` ordering preserved untouched; phase-O's `info()` delegation in `bar()`
+kept).
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_culinary` (block + item) | `tested` — FJ places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — FJ: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — FJ reads 0 → 1024 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot food container, predicate effective `minecraft:food` presence | `tested` — FJ cooked-beef leg consumes one of two (saved `Items` read back); the stone leg leaves stone ×3 and the buffer untouched; a food's own patch/removal is unit-tested through the glue's component read |
+| burn start: one food for its computed `Pair.of(nutrition * 160, (int) (saturation * 80))` | `tested` — FJ primed tick reads progress 1279/1280 at rate 1024, slot 1; bread/apple/truncation rows and the zero-nutrition admission `unit-tested`; the cooked beef's full 1280-tick burn is bounded by the smart gate (1,310,720 FE of burn against a 100,000 FE buffer) and unit-tested at small rows |
+| shrink-only consumption (no crafting remainder) | `tested` — upstream shrinks by one with no remainder branch; the glue's `stack.shrink(1)` is the whole consumption rule |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — FJ non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_culinary x1` from five wheat, a cooked beef, `#industrialforegoing:machine_frame/simple` and redstone, consuming every ingredient; the `c:crops` member scope is deviation 140 |
+| `onTick` | none upstream — `CulinaryGeneratorType` does not override the interface's no-op default (gate log); nothing to port, no deviation |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 139 (as 105/110/112/114/117/120/123/125/128/131/134/136) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| the other three mycelial tiers | `not ported` — gap 9 narrowed to them (Potion, Disenchantment, and Slimey on deviation 108) |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+138. **The food predicate is enforced at burn start.** As deviations
+    109/111/113/116/119/121/124/127/130/133/135: upstream's literal
+    `getTimeAndPowerGeneration` shrinks any stacked slot item and returns `calculate`'s pair
+    — for a bypassed non-food that is a shrink for `Pair.of(0, 0)`. This port instead
+    requires a present effective `minecraft:food` component (`Machine::can_start`), so a
+    bypassed non-food is left in the slot and the failed start takes the `Pair.of(0, 80)`
+    fallback — buffer, slot and bar differ from the literal upstream eat for the bypassed
+    case, which no normal play can reach (the slot filter refuses a component-less stack).
+    A present component still admits at nutrition 0, exactly as upstream computes it. A
+    user notices nothing in normal play.
+139. **No neighbour FE push.** As deviations 105/110/112/114/117/120/123/125/128/131/134/136:
+    the buffer is declared extract-only on every face but the tick does not push into
+    neighbouring storages.
+140. **The `c:crops` tag is this package's declaration.** 26.3 ships no `c` tags, so the
+    shaped recipe's outer ring reads the parent `c:crops` tag this slice declares (the
+    nine vanilla crops: wheat, carrot, potato, beetroot, melon slice, pumpkin, sugar cane,
+    cocoa beans, nether wart); another mod's crops are not in it — the candidate-enumeration
+    limit of deviation 122, the c:ingots pattern of slice 37.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.37` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **742,179 B**, 763 entries, no packed `Cargo.lock` |
+| SHA-256 | `f54505354281257c8b53a7d386a7dc270643628dc0a2ab3f38fe8fc485db1ba6` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.37 update
+
+> Adds the **Culinary Mycelial Generator** (`industrialforegoing:mycelial_culinary`), the
+> third of the mycelial tiers: a four-way generator with a 100,000 FE buffer it fills
+> (nothing may be pushed into it) and one food slot. Any item carrying a `minecraft:food`
+> component qualifies; a burn shrinks one item and generates for `nutrition * 160` ticks at
+> `(int) (saturation * 80)` FE a tick — a cooked beef burns 1,280 ticks at 1,024 FE/t;
+> upstream takes no crafting remainder. Proven in game: seeded with two cooked beef and a
+> primed full bar, one tick shows the saved slot at one beef, the buffer at exactly 1,024 FE
+> and the bar at 1279 of 1280; a stone in the slot or an empty slot leaves buffer and slot
+> untouched at the 80 FE/t fallback rate. The block also crafts: five wheat, a cooked beef,
+> the simple machine frame and redstone. `src/runtime.rs` is unchanged, byte for byte; the
+> new pure rules live in `src/culinary.rs` and the glue in `src/culinarynet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.37 to the retained MR
+> is the orchestrator's step (0.2.36 was just published as PR #2125).
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 38 — the culinary mycelial generator: `writing-plans` for the FJ phase and the pure/glue split cloned from firework's computed-component shape and crimed's slot surfaces with the numbers re-gated; `test-driven-development` for the 16 red pure rules (`2 passed, 16 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure, the forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), the re-gating of the skim's culinary row against the fields at `ce2852db` (SLOT-only computed tier: effective `minecraft:food` presence, `Pair.of(nutrition * 160, (int) (saturation * 80))`, no remainder branch, no `onTick` override, no tank so no declared-keys check), for the launcher-export rebuild that voided one default attempt (kept as a named flake log, canonical leg re-run on unchanged bytes), and for the parent `c:crops` tag this package now declares (26.3 ships no c tags); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the thirty-second pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the enforced food predicate recorded as deviation 138); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Culinary mycelial tier** — gap 9 narrowed by slice 37 to the other four tiers, and the
-third in `IMycelialGeneratorType.TYPES`, the earliest remaining tier after furnace and slimey.
+**The Potion mycelial tier** — gap 9 narrowed by slice 38 to the other three tiers, and the
+fourth in `IMycelialGeneratorType.TYPES`, the earliest remaining tier after culinary.
 It fits **machines** reusing the generator surfaces (block entity type, extract-only buffer,
 four-way Part, tick; whether it is SLOT-only, TANK-only or dual-input is to be re-gated from
 its fields at `ce2852db`, with the fuel-fluid declared-keys check if it declares a tank) with
-`CulinaryGeneratorType`'s table (fields to re-gate in the slice: its predicate FORMs — exact
-item, `calculate > 0`, component presence, tag match, or path substring — its fuel rows, any
-crafting-remainder branch, the fallback, and any `onTick`; the slice-26 skim's row is a guess
-until re-gated, as meatallurgic's was). Gate first per part at `11cd443`, then TDD red. The
-in-game assertion would seed two of the gated fuel (item, fluid, or both per the gate), prime
-the bar full under tick freeze, step one tick, and assert from the parsed `info` line plus
-`data get block` that the slot fell by one (or the tank drained by the gated amount), the
-buffer rose by exactly the gated rate and the bar reads burn-time minus one; a non-fuel or
-empty input leaves buffer, input and bar untouched at the gated fallback rate (stated from
-the artefact, with the dead-row check frosty taught); the tier's own `SELFTEST` token
-inverts the expected buffer delta.
+`PotionGeneratorType`'s table (fields to re-gate in the slice: its predicate FORMs — exact
+item, `calculate > 0`, component presence, tag match, or path substring — its fuel rows or
+computed pair, any crafting-remainder branch, the fallback, and any `onTick`; the slice-26
+skim's row is a guess until re-gated, as culinary's was). Gate first per part at `11cd443`,
+then TDD red. The in-game assertion would seed two of the gated fuel (item, fluid, or both
+per the gate), prime the bar full under tick freeze, step one tick, and assert from the
+parsed `info` line plus `data get block` that the slot fell by one (or the tank drained by
+the gated amount), the buffer rose by exactly the gated rate and the bar reads burn-time
+minus one; a non-fuel or empty input leaves buffer, input and bar untouched at the gated
+fallback rate (stated from the artefact, with the dead-row check frosty taught); the tier's
+own `SELFTEST` token inverts the expected buffer delta.
 (Slimey, the second tier in `TYPES`, still waits on deviation 108's undeclared milk fluid
 key; untouched.)
 
