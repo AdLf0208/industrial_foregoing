@@ -94,6 +94,8 @@ pub mod plantgathernet;
 pub mod plantnet;
 pub mod plantsower;
 pub mod plantsowernet;
+pub mod potion;
+pub mod potionnet;
 pub mod rancher;
 pub mod runtime;
 pub mod sewage;
@@ -317,6 +319,10 @@ impl Hooks for Mod {
         // effective food-component presence, with the burn pair computed from that
         // component): its extract-only buffer, one fuel slot and tick. No tank.
         culinarynet::declare(r);
+        // The potion mycelial generator (slice 39, the SLOT-only tier whose predicate is the
+        // potion item classes, with the burn pair computed from the stack's potion contents):
+        // its extract-only buffer, one fuel slot and tick. No tank.
+        potionnet::declare(r);
         // Its own recipe type **and** the read-only serializer for it: the game refuses a file
         // whose type has no serializer ("unregistered recipe serializer
         // industrialforegoing:dissolution_chamber", measured in game), and API 36's machine route
@@ -598,6 +604,12 @@ impl Hooks for Mod {
                 culinarynet::has_contents(&saved),
                 culinarynet::item(),
                 culinarynet::carried_patch(&saved),
+            )
+        } else if block == potionnet::BLOCK {
+            (
+                potionnet::has_contents(&saved),
+                potionnet::item(),
+                potionnet::carried_patch(&saved),
             )
         } else {
             return Flow::Continue;
@@ -883,6 +895,11 @@ impl Hooks for Mod {
         // The culinary mycelial generator (slice 38): its readout and FE/bar setters.
         if current_block(host, pos).as_deref() == Some(culinarynet::BLOCK) {
             culinary_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The potion mycelial generator (slice 39): its readout and FE/bar setters.
+        if current_block(host, pos).as_deref() == Some(potionnet::BLOCK) {
+            potion_command(host, invocation, pos, sub);
             return Flow::Cancel;
         }
         if sub == "fluid" {
@@ -2605,6 +2622,43 @@ fn culinary_command(
     }
 }
 
+/// The potion mycelial generator's harness commands (`potionnet`'s readout and
+/// FE/bar setters). Upstream has no commands; these are the numbers its GUI would show.
+fn potion_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = potionnet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::potion::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => ("ticks", i32::MAX, "ticks of bar", KEY_PROGRESS),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = potionnet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Potion Generator at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a potion generator.")
+                },
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
 /// The plant gatherer's own harness commands: its readout and the FE and bar setters that let
 /// the in-game leg force exactly one attempt.
 fn plantgather_command(
@@ -3532,6 +3586,7 @@ mod content {
                 "mycelial_crimed",
                 "mycelial_meatallurgic",
                 "mycelial_culinary",
+                "mycelial_potion",
             ]
             .map(|id| format!("industrialforegoing:{id}")),
         );
@@ -5941,6 +5996,61 @@ mod content {
             recipe.contains("#c:crops")
                 && recipe.contains("minecraft:cooked_beef")
                 && recipe.contains("machine_frame/simple"),
+            "{id}'s recipe does not name the artefact's BBB/BCB/RMR ingredients"
+        );
+    }
+
+    #[test]
+    fn the_potion_generator_is_carried() {
+        let id = "mycelial_potion";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("mycelial_generator")
+                && model.contains("generator_front_potion")
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_front_potion.png"
+                )
+                && has(
+                    "assets/industrialforegoing/textures/block/generators/generator_side_potion.png"
+                )
+                && has("assets/industrialforegoing/textures/block/generators/generator_side.png"),
+            "{id}'s model chain does not name carried generator textures"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains(&format!("industrialforegoing:{id}")),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json").contains(
+                "\"block.industrialforegoing.mycelial_potion\": \"Potion Mycelial Generator\""
+            ),
+            "the jar's Potion Mycelial Generator name is missing"
+        );
+        let recipe = read(&format!("data/industrialforegoing/recipe/{id}.json"));
+        assert!(
+            recipe.contains("minecraft:nether_wart")
+                && recipe.contains("minecraft:brewing_stand")
+                && recipe.contains("machine_frame/advanced"),
             "{id}'s recipe does not name the artefact's BBB/BCB/RMR ingredients"
         );
     }

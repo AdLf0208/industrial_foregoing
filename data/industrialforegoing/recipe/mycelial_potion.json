@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "minecraft:nether_wart",
+    "C": "minecraft:brewing_stand",
+    "M": "#industrialforegoing:machine_frame/advanced",
+    "R": "minecraft:redstone"
+  },
+  "pattern": [
+    "BBB",
+    "BCB",
+    "RMR"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:mycelial_potion"
+  },
+  "type": "minecraft:crafting_shaped"
+}

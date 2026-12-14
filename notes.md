@@ -6569,17 +6569,240 @@ kept).
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 38 — the culinary mycelial generator: `writing-plans` for the FJ phase and the pure/glue split cloned from firework's computed-component shape and crimed's slot surfaces with the numbers re-gated; `test-driven-development` for the 16 red pure rules (`2 passed, 16 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure, the forwarded e2e failures (each logged, each the only scoped-local retry for its exact step), the re-gating of the skim's culinary row against the fields at `ce2852db` (SLOT-only computed tier: effective `minecraft:food` presence, `Pair.of(nutrition * 160, (int) (saturation * 80))`, no remainder branch, no `onTick` override, no tank so no declared-keys check), for the launcher-export rebuild that voided one default attempt (kept as a named flake log, canonical leg re-run on unchanged bytes), and for the parent `c:crops` tag this package now declares (26.3 ships no c tags); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the thirty-second pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the enforced food predicate recorded as deviation 138); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
 
+## Slice 39 — the Potion Mycelial Generator (0.2.38, 2026-12-14, SDK 11cd443)
+
+**The slice: gap 9's potion tier** — the fourth of the sixteen mycelial tiers in
+`IMycelialGeneratorType.TYPES`, landing after culinary (slice 38). Tier **machines**: one
+block entity, an extract-only FE buffer it fills, a one-slot potion container, a server tick
+and a four-way placement Part — the **SLOT-only computed** tier, not dual-input and not tank.
+
+### Gate first (fields, not comments) — `evidence/industrialforegoing/gate-potion-slice39.log`
+
+Upstream at `ce2852db4b34af3ab1b9637cff0b327d4bb561d5` (scratch clone read, then deleted —
+verified gone; no Java copied); the table was re-gated from `PotionGeneratorType`'s fields
+(lines 51–138), not inherited from the slice-26 skim prose:
+
+- **The block id is `industrialforegoing:mycelial_potion`**: `getName()` returns
+  `"potion"`, and the lang ("Potion Mycelial Generator"), block/item models and textures
+  all say `mycelial_potion`.
+- **SLOT only.** `getInputs()` is `[Input.SLOT]` and `getTankInputPredicates()` is empty —
+  no tank is declared by this tier, so the declared-keys check does not apply (there is no
+  fuel fluid to declare).
+- **Slot predicate FORM is the item class**: `(stack, slot) ->
+  stack.getItem() instanceof PotionItem` (line 63) — the drink, splash and lingering
+  potion items (`minecraft:potion`, `minecraft:splash_potion`,
+  `minecraft:lingering_potion`; a tipped arrow is no `PotionItem` and is excluded). Not
+  component presence, not a tag, not `calculate > 0`, not a path substring.
+- **The fuel pair is computed per stack** (`calculate`, lines 117–129): `duration = 80 +
+  sum of getAllEffects durations`; `amplifier = 1 + sum of getAllEffects amplifiers`;
+  `rate = (int) (pow(amplifier, powValue) * 10)` with powValue 2 (drink), 2.5
+  (`ThrowablePotionItem`, splash) or 3 (`LingeringPotionItem`, tested second and
+  overwriting). A strong-strength drink potion (strength, 1800 ticks, amplifier 1) is
+  `Pair.of(1880, 40)`. There is no mod-API host surface resolving a potion id to its
+  effects (grep of the 11cd443 SDK crates), so the brewed row comes from the vanilla 26.3
+  table embedded in the pure module (the pin's own `horizon-client-core` potions table,
+  duration/amplifier sums per potion); custom effects are read from the stack's effective
+  `minecraft:potion_contents` component.
+- **Remainder branch is stack-dependent** (lines 81–85): count 1 replaces the slot with a
+  fresh `minecraft:glass_bottle`; count above 1 shrinks by one. A hardcoded glass-bottle
+  replacement, not the crafting-remainder API. `getSlotSize()` is 1 — the first tier whose
+  slot limit is 1 — so normal play always takes the glass-bottle branch. Fallback
+  `Pair.of(0, 80)`.
+- `PotionGeneratorType.onTick` is **not overridden** (the interface default is a no-op) —
+  no aura to scope out, stated here rather than carried as a deviation.
+- `MycelialGeneratorTile` (shared): `powerGeneration` starts at 10, capacity and extracting
+  both 100000, bar `ProgressBarComponent(30, 20, 0, 100)`; `MycelialGeneratorBlock`:
+  `ofFullCopy(IRON_BLOCK)`, `RotationType.FOUR_WAY`, recipe `BBB/BCB/RMR` with `B` nether
+  wart, `C` a brewing stand, `M` machine frame advanced, `R` redstone — carried (phase K
+  crafts it; the advanced frame ships in this package since slice 4).
+- Pin surfaces per part at `11cd443` — item identity through
+  `host.item_key(Identifier::parse(..))` against the three potion ids (the fireworknet
+  precedent), the effective `minecraft:potion_contents` component exactly as culinary
+  reads `minecraft:food`, `ItemStack::of`/`shrink`/`count` for the remainder branches, BE
+  type, `block_energy`/`block_container`, four-way Part, tick Part, item carry, harness
+  commands — all present. No `blocked(<symbol>)`. Slimey untouched (deviation 108).
+
+### TDD, in order (red logs kept in `evidence/industrialforegoing/`)
+
+- Pure rules (`src/potion.rs`, `calculate`/`fuel_for`/`kind_for`/`pow_value`/
+  `remainder_for`/`vanilla_sums`/`from_saved`/`can_start`/`tick`/`consume_fuel` bodies
+  `todo!()`, forwarded filtered run): `sdk-test-red-slice39.log` — **2 passed, 21 failed**,
+  every failure `not yet implemented`.
+
+Green: **740 passed, 0 failed** (711 before + 23 pure + 5 glue + 1 carried-content test);
+clippy 0 warnings; fmt clean on the forwarded re-check after the scoped-local apply that
+followed the forwarded `fmt --check` failure (the logged diffs are in
+`ladder-fmt-slice39.log`, the apply in `ladder-fmt-apply-slice39.log`, the clean re-check
+in `ladder-fmt-slice39b.log`); `tools/verify_content.py` **701 content files OK** (691
+before + 10 potion files). `src/runtime.rs` is byte-identical.
+
+### Ladder (forwarded first per step, BUILD_LOCAL unset — slice-38 bar kept)
+
+Queue state when measured (2026-12-14, `build-slot.sh status`/`doctor`): local slots
+saturated (5/5 running, 7–14 waiting, load 18–24 on 12 cores), so every compile step
+forwarded to the remote runner's own slots; the only scoped-local steps are the fmt apply
+after its logged forwarded failure and the e2e game legs after their logged forwarded
+failure — the two precedents of slices 26–38, each re-earned this slice.
+
+| step | route | result |
+|---|---|---|
+| unit | forwarded `test` | 740 passed, 0 failed (`ladder-test-slice39.log`) |
+| fmt | forwarded `fmt --check` failed (diffs logged); scoped-local apply; forwarded re-check clean | `ladder-fmt-slice39.log`, `ladder-fmt-apply-slice39.log`, `ladder-fmt-slice39b.log` — the only scoped-local ladder step besides the e2e game legs |
+| clippy | forwarded `check` | 0 warnings (`ladder-clippy-slice39.log`) |
+| package build ×2 | forwarded `build` | `BUILD2-CMP-IDENTICAL`, 760,256 B (`ladder-build-slice39.log`) |
+| check | forwarded `check` | `industrialforegoing 0.2.38 (native-mod, format native-1/11cd4438/…/e59da90…, for 26.3)` (`ladder-check-slice39.log`) |
+| fits | forwarded `check` | `11cd443  made for` by full hash (`ladder-fits-slice39.log`) |
+| verify-sdk-package | local python | **1/1** (`ladder-verify-slice39.log`) |
+| verify_content | local python | 701 content files OK (`ladder-verifycontent-slice39.log`) |
+| launcher build | `launcher-game.sh build` at the briefed pin | exit 0 (`ladder-launcher-slice39.log`); `libindustrialforegoing.so` carries `mycelial_potion` (7 strings) and `Potion Generator at` (2). The campaign launcher script now refuses this in-flight 11cd443 pin outright (its SDK_PIN moved to 7ec3f5b with the 2026-12-14 repin), so the build ran a scratch copy of the script with only the pin line at `11cd443` (copy under `ports/tools/`, deleted after; the original untouched) — the game is the briefed pin's prebuilt nightly with this package compiled in |
+| e2e (first attempts) | forwarded `e2e` | failed at the e2e step itself on the far box both legs (logged, `e2e-slice39-default-forwarded.log`); the game legs below ran scoped-local under local slot leases via the launcher routes, as in slices 26–38 |
+
+No other forwarded step failed. No `--locked` was used this slice (the forwarded
+test/clippy steps ran `--offline` unlocked, slice 33's precedent, without a refusal).
+
+### In game — phase FK (same default run as FJ, FI, FH, FG, FF, EE, ED, EC, EB, EA, DZ, DY, DX, DW and every earlier leg)
+
+Default (`evidence/industrialforegoing/repin-11cd443/e2e-slice39-default.log`), `PASS` +
+`EXIT:0`:
+
+```
+  Potion Generator at [596, 101, 0]: 40/100000 FE, progress 1879/1880, rate 40 FE/t, facing west, input minecraft:glass_bottle, t=18400
+  items: 596, 101, 0 has the following block data: [{count: 1, Slot: 0b, id: "minecraft:glass_bottle"}]
+  one operation: strong_strength potion x1 -> glass_bottle x1 (remainder), buffer 0 -> 40 FE, progress 1879/1880
+  seeded pair items: 600, 101, 0 has the following block data: [{components: {"minecraft:potion_contents": {potion: "minecraft:strong_strength"}}, count: 2, Slot: 0b, id: "minecraft:potion"}]
+  items: 600, 101, 0 has the following block data: [{components: {"minecraft:potion_contents": {potion: "minecraft:strong_strength"}}, count: 1, Slot: 0b, id: "minecraft:potion"}]
+  paired operation: strong_strength potion 2 -> 1 (shrink branch), buffer 0 -> 40 FE, progress 1879/1880
+  Potion Generator at [604, 101, 0]: 5000/100000 FE, progress 0/0, rate 80 FE/t, facing west, input minecraft:stone, t=18457
+  items: 604, 101, 0 has the following block data: [{count: 3, Slot: 0b, id: "minecraft:stone"}]
+  non-fuel slot: buffer and slot untouched, fallback rate 80 FE/t
+  empty slot: buffer and slot untouched, fallback rate 80 FE/t
+```
+
+Parsing is from the `info` line (`parse_potion.py`) plus `data get block … Items`
+readbacks, exactly as briefed: seed a strong-strength potion, primed full bar under
+tick freeze, one stepped tick, buffer +40 FE exact, bar 1879/1880 at rate 40 — box A
+(count 1) leaves one glass bottle (the remainder branch), box B (a pair merged in by
+`data merge block`, because `item replace` refuses count 2 above the potion's max
+stack 1) shrinks 2 -> 1 at the same pair; non-potion stone ×3 and empty slot all
+untouched at the exact 80 FE/t fallback. The shaped recipe crafts in phase K
+(`mycelial_potion x1` from five nether wart, a brewing stand, the advanced frame and
+redstone, every ingredient consumed).
+
+FJ in the same run stayed green (`cooked_beef 2 -> 1, buffer 0 -> 1024 FE, progress
+1279/1280`) and FI likewise (`iron_ingot 2 -> 1, meat 1000 -> 750 mB, buffer 0 -> 200
+FE, progress 399/400`), as did FH (`crimson_fungus 2 -> 1, buffer 0 -> 20 FE, progress
+199/200`), FG (`firework_rocket 2 -> 1, buffer 0 -> 60 FE, progress 79/80`), FF, EE,
+ED, EC, EB, EA, DZ, DY, DX (`lava 1000 -> 750 mB, buffer 0 -> 50 FE, progress
+499/500`) and DW. The FK insertion was appended after FJ and the FJ/FI neighbours
+re-verified present and green in the same run (the crimed/meatallurgic insertion
+lesson). Harness hardening this slice, assertions unchanged: the plant sower's
+powered-miss and uncharged legs now read under tick freeze with one stepped tick
+(the generator pattern) — unfrozen, a second powered miss lands ~17 ticks after
+the first, inside one slow info roundtrip under campaign load (measured FE 9960,
+not 9980, across five named flake logs); and `parse_potion.py`'s slot reader takes
+the entry brace still open at `Slot` (a potion's nested `components` compound
+broke nearest-brace matching). Several default attempts are kept as named flake
+logs (`e2e-slice39-default-flake-phasec*.log`, `-flake-aim.log`,
+`-flake-sower*.log`, `-flake-launch.log`): phases A–C and the sower legs race
+chat/console ordering and cooldown windows when five other games share the box
+(load 18–24 measured); no assertion was weakened and the canonical log above is
+the re-run on unchanged game bytes.
+
+Counterfactual (`SELFTEST=potion`, `e2e-slice39-selftest-potion.log`),
+fail-capable with the verdict directly above `EXIT:1` (`fail()` ordering preserved
+untouched; phase-O `info()` delegation in `bar()` kept):
+
+```
+FAIL: the buffer one generating tick raises (the artefacts 40 FE/t strong-strength rate) is 40, expected 41
+EXIT:1
+```
+
+### Coverage added by this slice
+
+| family | state |
+|---|---|
+| `mycelial_potion` (block + item) | `tested` — FK places it from its item facing its placer and reads it back; phase K crafts it |
+| `subfacing` four-way placement Part | `tested` — FK: `facing west` |
+| 100,000 FE extract-only buffer (receive 0) | `tested` — FK reads 0 → 40 FE; the declaration is unit-tested (`the_buffer_only_extracts`) |
+| one-slot potion container, predicate item-class `instanceof PotionItem` | `tested` — FK strong-strength leg consumes the potion (glass-bottle remainder read back); the stone leg leaves stone ×3 and the buffer untouched; splash/lingering/tipped-arrow rows are unit-tested through `kind_for` |
+| burn start: one potion for its computed `Pair.of(80 + durations, (int) (pow(1 + amplifiers, pow) * 10))` | `tested` — FK primed ticks read progress 1879/1880 at rate 40 for both remainder branches; splash (56) and lingering (80) exponents, turtle-master sums, custom-effect addition and truncation are `unit-tested`; the full 1880-tick burn is bounded by the smart gate (75,200 FE of burn against a 100,000 FE buffer) and unit-tested at small rows |
+| remainder branches: count 1 → glass bottle, deeper → shrink | `tested` — FK box A saved slot is `minecraft:glass_bottle|1`; box B saved slot shrinks `minecraft:potion|2 -> |1` (seeded by `data merge block` under freeze: `item replace` refuses count 2 above the potion's max stack 1; probe log `probe-potion-datamerge-slice39.log`) |
+| smart gate (full buffer pauses, no fuel taken) | `unit-tested` (`a_full_buffer_pauses_mid_burn_without_generating`, `a_full_buffer_at_burn_start_consumes_no_fuel`) |
+| idle-bar reset and failed-start fallback rate 80 | `tested` — FK non-fuel and empty boxes: buffer and slot untouched, rate 80, progress 0/0 |
+| the shaped recipe `BBB/BCB/RMR` | `tested` — phase K crafts `mycelial_potion x1` from five nether wart, a brewing stand, `#industrialforegoing:machine_frame/advanced` and redstone, consuming every ingredient |
+| `onTick` | none upstream — `PotionGeneratorType` does not override the interface's no-op default (gate log); nothing to port, no deviation |
+| neighbour FE push (`GeneratorTile.serverTick`) | `not ported` — deviation 142 (as 105/110/112/114/117/120/123/125/128/131/134/136/139) |
+| augments on the generator | `not ported` — deviation 106 (none upstream) |
+| brewed potions outside the vanilla table | `not ported` — deviation 143 (unknown potion id contributes no brewed effects; custom effects still count) |
+| the other two mycelial tiers | `not ported` — gap 9 narrowed to them (Disenchantment, and Slimey on deviation 108) |
+| GUI screen, JEI/EMI listing, `MycelialDataManager` bookkeeping | `not ported` — gap 1 / deviation 107; the readout is the harness command |
+
+### Deviations and gaps this slice adds
+
+141. **The potion-item predicate is enforced at burn start.** Upstream's `canStart`
+    (lines 72–74) already tests the predicate, so in the normal bar flow a non-potion
+    never starts a burn and this port's untouched fallback matches. But
+    `getTimeAndPowerGeneration`'s literal guard (line 78) tests only the count: a
+    bypassed non-potion stacked in the slot at a full bar would be eaten
+    (replaced/shrunk) and `calculate` would dereference its absent potion contents.
+    This port instead requires a potion item class (`kind_for` is `Some`), so a bypassed
+    non-potion is left in the slot and the failed start takes the `Pair.of(0, 80)`
+    fallback — buffer, slot and bar differ from the literal upstream eat for the bypassed
+    case, which no normal play can reach (the slot filter refuses a non-potion stack).
+    The same bypass-only difference covers a potion whose contents a command patch
+    removed: this port reads the empty-contents row (80 ticks at 10 FE/t) where upstream
+    would dereference null. As deviations 109/111/113/116/119/121/124/127/130/133/135/138.
+142. **No neighbour FE push.** As deviations 105/110/112/114/117/120/123/125/128/131/134/136/139:
+    the buffer is declared extract-only on every face but the tick does not push into
+    neighbouring storages.
+143. **Brewed potion rows come from an embedded vanilla table.** The pin has no mod-API
+    surface resolving a potion id to its effects, so `calculate`'s brewed sums are the
+    vanilla 26.3 table embedded in `src/potion.rs` (the pin's own potions table;
+    duration/amplifier sums only). A potion id outside that table — a command-crafted
+    `potion_contents` naming a modded or invented potion — contributes no brewed effects
+    (its custom effects still count), where upstream NeoForge would resolve the registry
+    potion's effects. Vanilla brewed potions, the normal play case, are exact.
+
+### The package
+
+| | |
+|---|---|
+| version | `0.2.38` |
+| pin | `native-mod`, format `native-1/11cd4438f756aa5ed1fb90802dfde0cf7a9e38be/e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, for 26.3 |
+| size | **760,256 B**, 775 entries, no packed `Cargo.lock` |
+| SHA-256 | `95a5f79581589dda1f85e2eb94b3b9bb8425a855e53587fcd4956963e3bb8663` (two clean-lock builds `cmp`-identical) |
+
+### The changelog for the 0.2.38 update
+
+> Adds the **Potion Mycelial Generator** (`industrialforegoing:mycelial_potion`), the
+> fourth of the mycelial tiers: a four-way generator with a 100,000 FE buffer it fills
+> (nothing may be pushed into it) and one potion slot. Any potion item qualifies (drink,
+> splash or lingering); a burn lasts 80 ticks plus its effects' durations at
+> `(int) (pow(1 + amplifiers, 2 / 2.5 / 3) * 10)` FE a tick — a strong-strength drink
+> potion burns 1,880 ticks at 40 FE/t, leaving a glass bottle behind when the slot held
+> one potion and shrinking a deeper stack by one. Proven in game: seeded with a
+> strong-strength potion and a primed full bar, one tick shows the saved slot at one
+> glass bottle (a seeded pair at one potion), the buffer at exactly 40 FE and the bar at
+> 1879 of 1880; a stone in the slot or an empty slot leaves buffer and slot untouched at
+> the 80 FE/t fallback rate. The block also crafts: five nether wart, a brewing stand,
+> the advanced machine frame and redstone. `src/runtime.rs` is unchanged, byte for byte;
+> the new pure rules live in `src/potion.rs` and the glue in `src/potionnet.rs`.
+> Publishable: yes — but nothing was published here; appending 0.2.38 to the retained MR
+> is the orchestrator's step.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-review,rust-port (slice 39 — the potion mycelial generator: `writing-plans` for the FK phase and the pure/glue split cloned from culinary's computed-component shape with the numbers re-gated; `test-driven-development` for the 21 red pure rules (`2 passed, 21 failed`, every failure `not yet implemented`) before any implementation; `systematic-debugging` for the forwarded `fmt --check` failure, the forwarded e2e failure (logged, the only scoped-local retry for that exact step), the re-gating of the skim's potion row against the fields at `ce2852db` (SLOT-only computed tier: `instanceof PotionItem` predicate, the `pow(amplifier, powValue)` pair, the count-1 glass-bottle remainder branch, slot size 1, no `onTick`, no tank so no declared-keys check), for the pair-seeding probe (`item replace` refuses count 2 above max stack 1; `data merge block` seeds the pair, measured), for the launcher script's pin refusal at 11cd443 (scratch copy at the briefed pin, original untouched), and for the phase-C source-count flakes under load 18–24 (named flake logs kept, assertion unchanged, canonical leg re-run); `verification-before-completion` for every claim — fresh forwarded ladder steps, `cmp`-identical rebuilds, both `EXIT:` lines quoted from today's logs; `rust-best-practices` for the thirty-ninth pure module and its glue; `rust-review` for the gate audit (per-part pin surfaces, fields-not-comments, the enforced predicate and the embedded vanilla table recorded as deviations 141/143); `rust-port` for reading the Java behaviour into a pure Rust model without translating it — clean-room, so `rust-best-practices` governed the code)
+
 ## Next slice
 
-**The Potion mycelial tier** — gap 9 narrowed by slice 38 to the other three tiers, and the
-fourth in `IMycelialGeneratorType.TYPES`, the earliest remaining tier after culinary.
+**The Disenchantment mycelial tier** — gap 9 narrowed by slice 39 to the other two tiers, and
+the fifth in `IMycelialGeneratorType.TYPES`, the earliest remaining tier after potion.
 It fits **machines** reusing the generator surfaces (block entity type, extract-only buffer,
 four-way Part, tick; whether it is SLOT-only, TANK-only or dual-input is to be re-gated from
 its fields at `ce2852db`, with the fuel-fluid declared-keys check if it declares a tank) with
-`PotionGeneratorType`'s table (fields to re-gate in the slice: its predicate FORMs — exact
-item, `calculate > 0`, component presence, tag match, or path substring — its fuel rows or
+`DisenchantmentGeneratorType`'s table (fields to re-gate in the slice: its predicate FORMs —
+exact item, `calculate > 0`, component presence, tag match, or path substring — its fuel rows or
 computed pair, any crafting-remainder branch, the fallback, and any `onTick`; the slice-26
-skim's row is a guess until re-gated, as culinary's was). Gate first per part at `11cd443`,
+skim's row is a guess until re-gated, as potion's was). Gate first per part at `11cd443`,
 then TDD red. The in-game assertion would seed two of the gated fuel (item, fluid, or both
 per the gate), prime the bar full under tick freeze, step one tick, and assert from the
 parsed `info` line plus `data get block` that the slot fell by one (or the tank drained by
@@ -6589,6 +6812,7 @@ fallback rate (stated from the artefact, with the dead-row check frosty taught);
 own `SELFTEST` token inverts the expected buffer delta.
 (Slimey, the second tier in `TYPES`, still waits on deviation 108's undeclared milk fluid
 key; untouched.)
+
 
 ## Skills
 

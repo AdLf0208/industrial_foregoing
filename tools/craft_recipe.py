@@ -430,6 +430,17 @@ CASES = [
             ("minecraft:redstone", 2, ["106", "108"]),
         ],
     ),
+    (
+        "the potion mycelial generator (BBB/BCB/RMR, nether wart, a brewing stand, an advanced frame and redstone)",
+        "industrialforegoing:mycelial_potion",
+        1,
+        [
+            ("minecraft:nether_wart", 5, ["100", "101", "102", "103", "105"]),
+            ("minecraft:brewing_stand", 1, ["104"]),
+            ("industrialforegoing:machine_frame_advanced", 1, ["107"]),
+            ("minecraft:redstone", 2, ["106", "108"]),
+        ],
+    ),
 ]
 
 
