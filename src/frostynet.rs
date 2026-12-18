@@ -12,9 +12,9 @@
 use std::sync::OnceLock;
 
 use mod_api::{
-    self, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, Compound, Host,
-    ItemKey, ItemPart, ItemStack, ModContainer, ModEnergyBuffer, OnBlockPlacedByEvent, Registrar,
-    ServerHost, StateForPlacementEvent, Tag,
+    self, ActiveEffect, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart,
+    Compound, Host, ItemKey, ItemPart, ItemStack, ModContainer, ModEnergyBuffer,
+    OnBlockPlacedByEvent, Registrar, ServerHost, StateForPlacementEvent, Tag,
 };
 
 use crate::frosty::{CAPACITY_FE, EXTRACTING_FE, INPUT_SLOTS, Machine, Step};
@@ -114,6 +114,9 @@ impl BlockEntityPart for FrostyPart {
     /// One server tick: read the buffer, bar and slot, run the pure burn, shrink the slot
     /// when a burn started, and write the state back.
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        // Titanium's `GeneratorTile.serverTick` push: the six neighbours are served after
+        // this level's tick, when the generator is back in the world (see `queue_energy_push`).
+        crate::queue_energy_push(host.dimension(), event.pos, EXTRACTING_FE);
         let entity = &mut *event.entity;
         if entity.items.len() < INPUT_SLOTS {
             entity.items.resize(INPUT_SLOTS, None);
@@ -125,6 +128,17 @@ impl BlockEntityPart for FrostyPart {
             read_opt_int(&entity.nbt, KEY_RATE),
         );
         let fuel = fuel_of(host, entity.items[0].as_ref());
+        // `FrostyGeneratorType.onTick` (deviation 118, slice 44): due judged on
+        // the pre-tick bar — burning or able to start, smart gate passing —
+        // every fifth game tick. The effect itself runs after the write-back.
+        let aura_due = {
+            let level = host.level(host.dimension());
+            let time = level.as_ref().and_then(|level| level.game_time(&*host));
+            time.is_some_and(|t| machine.aura_due(fuel, t))
+        };
+        if machine.progress != 0 && machine.has_room() {
+            crate::reactornet::note_running(host, event.pos, "frosty");
+        }
         if let Step::Generating(Some(burn)) = machine.tick(fuel)
             && burn.consumed
             && let Some(stack) = entity.items[0].take()
@@ -137,6 +151,42 @@ impl BlockEntityPart for FrostyPart {
         write_int(&mut entity.nbt, KEY_PROGRESS, machine.progress);
         write_int(&mut entity.nbt, KEY_MAX_PROGRESS, machine.max_progress);
         write_int(&mut entity.nbt, KEY_RATE, machine.rate);
+        if aura_due {
+            slow_aura(host, event.pos);
+        }
+    }
+}
+
+/// `FrostyGeneratorType.onTick`: slowness (10 ticks, amplifier 4) to every
+/// living entity in the ±3 box. Vanilla's three-argument
+/// `MobEffectInstance` flags are ambient false, visible and shown.
+fn slow_aura(host: &mut dyn ServerHost, pos: [i32; 3]) {
+    let Some(level) = host.level(host.dimension()) else {
+        return;
+    };
+    let (min, max) = crate::frosty::aura_box(pos);
+    let Some(entities) = level.entities_in(&*host, min, max) else {
+        return;
+    };
+    let Some(key) = host.effect_key(crate::frosty::SLOWNESS_ID) else {
+        return;
+    };
+    let effect = ActiveEffect::new(
+        key,
+        crate::frosty::AURA_DURATION,
+        crate::frosty::AURA_AMPLIFIER,
+        false,
+        true,
+        true,
+    );
+    for entity in entities {
+        let Some(living) = host.living(entity) else {
+            continue;
+        };
+        if !living.alive(&*host).unwrap_or(false) {
+            continue;
+        }
+        let _ = living.add_effect(host, &effect);
     }
 }
 

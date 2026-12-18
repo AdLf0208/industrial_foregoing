@@ -7,9 +7,11 @@
 //! a potion item for its computed `calculate` pair, leaving a glass bottle behind when the stack
 //! held one, or shrinking by one when it held more. The slot predicate is the item class
 //! (`stack.getItem() instanceof PotionItem` — the drink, splash and lingering potion items), and
-//! `calculate` computes the pair from the stack's effects: `80 + sum(durations)` ticks at
+//! `calculate` computes the pair from the stack's custom effects: `80 + sum(durations)` ticks at
 //! `(int) (pow(1 + sum(amplifiers), powValue) * 10)` FE/t, the exponent 2, 2.5 for a throwable
-//! (splash) potion or 3 for a lingering one. An empty slot fails to `Pair.of(0, 80)`. The pure
+//! (splash) potion or 3 for a lingering one. A stack carrying a brewed potion id is deferred
+//! (`blocked(potion_effects_readback)` — the pin has no surface resolving a brewed id to its
+//! effects, so its sums are never faked), and an empty slot fails to `Pair.of(0, 80)`. The pure
 //! state and its tick are this module's; the glue in [`crate::potionnet`] only reads the game and
 //! writes them back. `src/runtime.rs` is untouched.
 
@@ -40,9 +42,11 @@ pub const LINGERING_POTION_ID: &str = "minecraft:lingering_potion";
 pub const GLASS_BOTTLE_ID: &str = "minecraft:glass_bottle";
 /// The contents component `calculate` reads through (`DataComponents.POTION_CONTENTS`).
 pub const POTION_CONTENTS_COMPONENT: &str = "minecraft:potion_contents";
-/// The worked row's brewed potion (`minecraft:strong_strength`: strength 1800 ticks at
-/// amplifier 1), also the recipe-free seed of the phase-FK leg.
-pub const STRONG_STRENGTH_ID: &str = "minecraft:strong_strength";
+/// The deferral marker the harness readout reports for a brewed potion: the
+/// pin has no surface resolving a brewed potion id to its effects, so those
+/// stacks are `blocked(potion_effects_readback)` rather than burned at faked
+/// sums (see `fuel_for`).
+pub const BREWED_BLOCKED: &str = "blocked(potion_effects_readback)";
 
 /// Which potion item class a slot stack is: the `instanceof` ladder of
 /// `PotionGeneratorType`'s predicate and `calculate`'s exponent branch.
@@ -113,36 +117,52 @@ pub struct Fuel {
     pub rate: i32,
 }
 
-/// `PotionGeneratorType.calculate` for an admitted stack:
-/// `Pair.of(80 + durations, (int) (pow(1 + amplifiers, powValue) * 10))`, the
-/// durations and amplifiers summed over the brewed potion's effects (the
-/// vanilla table's row for `potion`) and then the custom ones.
+/// `PotionGeneratorType.calculate` over the effects the stack carries
+/// itself: `Pair.of(80 + durations, (int) (pow(1 + amplifiers, powValue) * 10))`
+/// summed over the custom effects. A brewed potion's own effects are not
+/// summed here — `fuel_for` defers those stacks (no pin surface resolves a
+/// brewed id to its effects).
 #[must_use]
-pub fn calculate(kind: PotionKind, potion: Option<&str>, custom: &[EffectData]) -> Fuel {
-    let (brewed_duration, brewed_amplifier) = potion.map_or((0, 0), vanilla_sums);
-    let duration =
-        BASE_DURATION + brewed_duration + custom.iter().map(|effect| effect.duration).sum::<i32>();
-    let amplifier =
-        1 + brewed_amplifier + custom.iter().map(|effect| effect.amplifier).sum::<i32>();
+pub fn calculate(kind: PotionKind, custom: &[EffectData]) -> Fuel {
+    let duration = BASE_DURATION + custom.iter().map(|effect| effect.duration).sum::<i32>();
+    let amplifier = 1 + custom.iter().map(|effect| effect.amplifier).sum::<i32>();
     // Java's `(int) (Math.pow(amplifier, powValue) * 10)` truncates toward zero.
     let rate = ((amplifier as f64).powf(kind.pow_value()) * 10.0) as i32;
     Fuel { duration, rate }
 }
 
-/// The slot predicate's fuel row: a potion item (`Some` kind) burns for its
-/// `calculate` pair — with no contents at all (`None` data, a removed
-/// component) it reads as the empty contents upstream's default bottle
-/// carries, the 80-tick amplifier-1 row. Anything else maps to no row
-/// (`None`), so the literal non-potion eat of `getTimeAndPowerGeneration`
-/// stays unreachable exactly as upstream's slot filter keeps it.
+/// Whether these contents carry a brewed potion id: the part of
+/// `getAllEffects` this port cannot resolve at the pin, so the stack is
+/// deferred (`blocked(potion_effects_readback)`) instead of burned at faked
+/// sums. No contents, a plain bottle and custom-effects-only contents are
+/// not blocked.
+#[must_use]
+pub fn brewed_blocked(data: Option<&PotionData>) -> bool {
+    data.is_some_and(|data| data.potion.is_some())
+}
+
+/// The slot predicate's fuel row: a potion item (`Some` kind) without a
+/// brewed potion burns for its `calculate` pair over its custom effects —
+/// with no contents at all (`None` data, a removed component) it reads as
+/// the empty contents upstream's default bottle carries, the 80-tick
+/// amplifier-1 row. A stack carrying a brewed potion id is deferred
+/// (`None`, honestly reported via `brewed_blocked`): the pin has no surface
+/// resolving that id to its effects, and faking the brewed sums as zero
+/// would burn strong potions at plain-bottle numbers. Anything else maps
+/// to no row (`None`), so the literal non-potion eat of
+/// `getTimeAndPowerGeneration` stays unreachable exactly as upstream's slot
+/// filter keeps it.
 #[must_use]
 pub fn fuel_for(kind: Option<PotionKind>, data: Option<&PotionData>) -> Option<Fuel> {
     let kind = kind?;
+    if brewed_blocked(data) {
+        return None;
+    }
     Some(match data {
-        Some(data) => calculate(kind, data.potion.as_deref(), &data.custom_effects),
+        Some(data) => calculate(kind, &data.custom_effects),
         // No contents at all reads as the empty contents: the same row the
         // default bottle's `{}` component calculates.
-        None => calculate(kind, None, &[]),
+        None => calculate(kind, &[]),
     })
 }
 
@@ -303,86 +323,30 @@ impl Machine {
     }
 }
 
-/// The vanilla 26.3 brewed potions' effect sums (`Potions` in the pin's own
-/// `horizon-client-core` table): each potion id to the `(duration sum,
-/// amplifier sum)` of its effects — the only two numbers `calculate` reads.
-/// An id outside the table (a command-crafted or modded potion the pin does
-/// not know) contributes no brewed effects.
-const VANILLA_POTION_SUMS: &[(&str, (i32, i32))] = &[
-    ("minecraft:water", (0, 0)),
-    ("minecraft:mundane", (0, 0)),
-    ("minecraft:thick", (0, 0)),
-    ("minecraft:awkward", (0, 0)),
-    ("minecraft:night_vision", (3600, 0)),
-    ("minecraft:long_night_vision", (9600, 0)),
-    ("minecraft:invisibility", (3600, 0)),
-    ("minecraft:long_invisibility", (9600, 0)),
-    ("minecraft:leaping", (3600, 0)),
-    ("minecraft:long_leaping", (9600, 0)),
-    ("minecraft:strong_leaping", (1800, 1)),
-    ("minecraft:fire_resistance", (3600, 0)),
-    ("minecraft:long_fire_resistance", (9600, 0)),
-    ("minecraft:swiftness", (3600, 0)),
-    ("minecraft:long_swiftness", (9600, 0)),
-    ("minecraft:strong_swiftness", (1800, 1)),
-    ("minecraft:slowness", (1800, 0)),
-    ("minecraft:long_slowness", (4800, 0)),
-    ("minecraft:strong_slowness", (400, 3)),
-    ("minecraft:turtle_master", (800, 5)),
-    ("minecraft:long_turtle_master", (1600, 5)),
-    ("minecraft:strong_turtle_master", (800, 8)),
-    ("minecraft:water_breathing", (3600, 0)),
-    ("minecraft:long_water_breathing", (9600, 0)),
-    ("minecraft:healing", (1, 0)),
-    ("minecraft:strong_healing", (1, 1)),
-    ("minecraft:harming", (1, 0)),
-    ("minecraft:strong_harming", (1, 1)),
-    ("minecraft:poison", (900, 0)),
-    ("minecraft:long_poison", (1800, 0)),
-    ("minecraft:strong_poison", (432, 1)),
-    ("minecraft:regeneration", (900, 0)),
-    ("minecraft:long_regeneration", (1800, 0)),
-    ("minecraft:strong_regeneration", (450, 1)),
-    ("minecraft:strength", (3600, 0)),
-    ("minecraft:long_strength", (9600, 0)),
-    ("minecraft:strong_strength", (1800, 1)),
-    ("minecraft:weakness", (1800, 0)),
-    ("minecraft:long_weakness", (4800, 0)),
-    ("minecraft:luck", (6000, 0)),
-    ("minecraft:slow_falling", (1800, 0)),
-    ("minecraft:wind_charged", (3600, 0)),
-    ("minecraft:weaving", (3600, 0)),
-    ("minecraft:oozing", (3600, 0)),
-    ("minecraft:infested", (3600, 0)),
-];
-
-/// The brewed potion row's `(duration sum, amplifier sum)`: the table's row
-/// for the id (a bare `strong_strength` reads as `minecraft:strong_strength`),
-/// or `(0, 0)` for no potion / an unknown one.
-#[must_use]
-pub fn vanilla_sums(potion_id: &str) -> (i32, i32) {
-    let namespaced;
-    let id = if potion_id.contains(':') {
-        potion_id
-    } else {
-        namespaced = format!("minecraft:{potion_id}");
-        &namespaced
-    };
-    VANILLA_POTION_SUMS
-        .iter()
-        .find(|(entry, _)| *entry == id)
-        .map_or((0, 0), |(_, sums)| *sums)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// The worked row's contents: a strong_strength drink potion.
-    fn strong_strength() -> PotionData {
+    /// Synthetic contents: one custom effect (600 ticks, amplifier 2) and no
+    /// brewed potion — the expressible shape the phase-FK leg seeds.
+    fn custom_potion() -> PotionData {
         PotionData {
-            potion: Some(STRONG_STRENGTH_ID.to_owned()),
-            custom_effects: Vec::new(),
+            potion: None,
+            custom_effects: vec![EffectData {
+                duration: 600,
+                amplifier: 2,
+            }],
+        }
+    }
+
+    /// Synthetic brewed contents: an invented brewed id plus a custom effect.
+    fn brewed_potion() -> PotionData {
+        PotionData {
+            potion: Some("example:brew".to_owned()),
+            custom_effects: vec![EffectData {
+                duration: 600,
+                amplifier: 2,
+            }],
         }
     }
 
@@ -401,7 +365,7 @@ mod tests {
         assert_eq!(LINGERING_POTION_ID, "minecraft:lingering_potion");
         assert_eq!(GLASS_BOTTLE_ID, "minecraft:glass_bottle");
         assert_eq!(POTION_CONTENTS_COMPONENT, "minecraft:potion_contents");
-        assert_eq!(STRONG_STRENGTH_ID, "minecraft:strong_strength");
+        assert_eq!(BREWED_BLOCKED, "blocked(potion_effects_readback)");
     }
 
     #[test]
@@ -426,44 +390,40 @@ mod tests {
     }
 
     #[test]
-    fn a_strong_strength_drink_burns_1880_ticks_at_40() {
-        // Pair.of(80 + 1800, (int) (pow(1 + 1, 2) * 10)) = Pair.of(1880, 40).
+    fn a_custom_effect_drink_burns_680_ticks_at_90() {
+        // Pair.of(80 + 600, (int) (pow(1 + 2, 2) * 10)) = Pair.of(680, 90).
         assert_eq!(
-            calculate(
-                PotionKind::Drink,
-                Some(STRONG_STRENGTH_ID),
-                &strong_strength().custom_effects
-            ),
+            calculate(PotionKind::Drink, &custom_potion().custom_effects),
             Fuel {
-                duration: 1880,
-                rate: 40
+                duration: 680,
+                rate: 90
             }
         );
         assert_eq!(
-            fuel_for(Some(PotionKind::Drink), Some(&strong_strength())),
+            fuel_for(Some(PotionKind::Drink), Some(&custom_potion())),
             Some(Fuel {
-                duration: 1880,
-                rate: 40
+                duration: 680,
+                rate: 90
             })
         );
     }
 
     #[test]
     fn the_same_contents_burn_hotter_as_splash_and_lingering() {
-        // pow(2, 2.5) * 10 = 56.56.. truncates to 56; pow(2, 3) * 10 = 80.
-        let data = strong_strength();
+        // pow(3, 2.5) * 10 = 155.88.. truncates to 155; pow(3, 3) * 10 = 270.
+        let data = custom_potion();
         assert_eq!(
             fuel_for(Some(PotionKind::Splash), Some(&data)),
             Some(Fuel {
-                duration: 1880,
-                rate: 56
+                duration: 680,
+                rate: 155
             })
         );
         assert_eq!(
             fuel_for(Some(PotionKind::Lingering), Some(&data)),
             Some(Fuel {
-                duration: 1880,
-                rate: 80
+                duration: 680,
+                rate: 270
             })
         );
     }
@@ -494,7 +454,7 @@ mod tests {
             );
         }
         assert_eq!(
-            calculate(PotionKind::Drink, Some("minecraft:water"), &[]),
+            calculate(PotionKind::Drink, &[]),
             Fuel {
                 duration: 80,
                 rate: 10
@@ -503,31 +463,38 @@ mod tests {
     }
 
     #[test]
-    fn custom_effects_add_to_the_brewed_ones() {
-        // Swiftness (3600, amp 0) plus a custom (600, amp 2): duration
-        // 80 + 3600 + 600 = 4280, amplifier 1 + 0 + 2 = 3, pow(3, 2) * 10 = 90.
-        let data = PotionData {
-            potion: Some("minecraft:swiftness".to_owned()),
-            custom_effects: vec![EffectData {
-                duration: 600,
-                amplifier: 2,
-            }],
-        };
-        assert_eq!(
-            fuel_for(Some(PotionKind::Drink), Some(&data)),
-            Some(Fuel {
-                duration: 4280,
-                rate: 90
-            })
-        );
+    fn a_brewed_potion_is_deferred_at_every_exponent() {
+        // Any brewed id is blocked(potion_effects_readback): the pin has no
+        // surface resolving it, so the stack — custom effects and all — is
+        // never burned at faked (zero) brewed sums. Contents without a
+        // brewed id, and absent contents, are not blocked.
+        let data = brewed_potion();
+        assert!(brewed_blocked(Some(&data)));
+        for kind in [PotionKind::Drink, PotionKind::Splash, PotionKind::Lingering] {
+            assert_eq!(fuel_for(Some(kind), Some(&data)), None);
+        }
+        assert!(!brewed_blocked(Some(&custom_potion())));
+        assert!(!brewed_blocked(None));
     }
 
     #[test]
     fn a_multi_effect_potion_sums_every_effect() {
-        // Turtle master: slowness (400, amp 3) + resistance (400, amp 2):
+        // Two synthetic custom effects (400, amp 3) + (400, amp 2):
         // duration 80 + 800 = 880, amplifier 1 + 5 = 6, pow(6, 2) * 10 = 360.
         assert_eq!(
-            calculate(PotionKind::Drink, Some("minecraft:turtle_master"), &[]),
+            calculate(
+                PotionKind::Drink,
+                &[
+                    EffectData {
+                        duration: 400,
+                        amplifier: 3
+                    },
+                    EffectData {
+                        duration: 400,
+                        amplifier: 2
+                    },
+                ]
+            ),
             Fuel {
                 duration: 880,
                 rate: 360
@@ -536,16 +503,12 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_potion_id_contributes_no_brewed_effects() {
-        // The table limit: an id outside the vanilla table reads as no brewed
-        // effects (custom ones still count).
-        assert_eq!(vanilla_sums("minecraft:strong_strength"), (1800, 1));
-        assert_eq!(vanilla_sums("strong_strength"), (1800, 1));
-        assert_eq!(vanilla_sums("minecraft:not_a_potion"), (0, 0));
+    fn custom_effects_alone_are_summed_without_any_brewed_potion() {
+        // No brewed id: the custom row alone — 80 + 20 ticks, amplifier
+        // 1 + 0, pow(1, 2) * 10 = 10.
         assert_eq!(
             calculate(
                 PotionKind::Drink,
-                Some("minecraft:not_a_potion"),
                 &[EffectData {
                     duration: 20,
                     amplifier: 0
@@ -560,7 +523,7 @@ mod tests {
 
     #[test]
     fn without_a_potion_item_there_is_no_fuel_row() {
-        assert_eq!(fuel_for(None, Some(&strong_strength())), None);
+        assert_eq!(fuel_for(None, Some(&custom_potion())), None);
         assert_eq!(fuel_for(None, None), None);
         assert_eq!(fuel_for(kind_for("minecraft:stone"), None), None);
     }
@@ -585,14 +548,14 @@ mod tests {
 
     #[test]
     fn saved_values_clamp_to_the_buffer_and_bar() {
-        let machine = Machine::from_saved(900_000, Some(1880), Some(1880), Some(40));
+        let machine = Machine::from_saved(900_000, Some(680), Some(680), Some(90));
         assert_eq!(machine.energy, CAPACITY_FE);
         assert_eq!(
-            machine.progress, 1880,
+            machine.progress, 680,
             "a saved bar is not re-clamped to its length"
         );
-        assert_eq!(machine.max_progress, 1880);
-        assert_eq!(machine.rate, 40);
+        assert_eq!(machine.max_progress, 680);
+        assert_eq!(machine.rate, 90);
         let machine = Machine::from_saved(-5, None, None, None);
         assert_eq!(machine.energy, 0);
         assert_eq!(machine.progress, 0);
@@ -611,16 +574,20 @@ mod tests {
         assert!(!Machine::can_start(None));
         assert!(Machine::can_start(fuel_for(
             Some(PotionKind::Drink),
-            Some(&strong_strength())
+            Some(&custom_potion())
         )));
         assert!(Machine::can_start(fuel_for(Some(PotionKind::Drink), None)));
+        assert!(
+            !Machine::can_start(fuel_for(Some(PotionKind::Drink), Some(&brewed_potion()))),
+            "a deferred brewed potion never starts a burn"
+        );
     }
 
     #[test]
     fn an_idle_bar_with_fuel_only_resets_to_full_without_consuming() {
         // MultiProgressBarHandler: progress 0 of max 100 with fuel present sets progress = max;
         // the fuel is consumed on the *next* tick's onStart.
-        let data = strong_strength();
+        let data = custom_potion();
         let fuel = fuel_for(Some(PotionKind::Drink), Some(&data));
         let mut machine = Machine::from_saved(0, Some(0), Some(100), Some(10));
         assert_eq!(machine.tick(fuel, 1), Step::Idle);
@@ -630,47 +597,47 @@ mod tests {
     }
 
     #[test]
-    fn a_primed_full_bar_consumes_one_potion_and_generates_at_40() {
+    fn a_primed_full_bar_consumes_one_potion_and_generates_at_90() {
         // The count-1 burn: the slot's potion leaves a glass bottle behind.
-        let data = strong_strength();
+        let data = custom_potion();
         let fuel = fuel_for(Some(PotionKind::Drink), Some(&data));
         let mut machine = Machine::from_saved(0, Some(100), Some(100), Some(10));
         assert_eq!(
             machine.tick(fuel, 1),
             Step::Generating(Some(Burn {
-                duration: 1880,
-                rate: 40,
+                duration: 680,
+                rate: 90,
                 consumed: true,
                 remainder: Remainder::GlassBottle,
             }))
         );
-        assert_eq!(machine.energy, 40);
-        assert_eq!(machine.progress, 1879);
-        assert_eq!(machine.max_progress, 1880);
-        assert_eq!(machine.rate, 40);
+        assert_eq!(machine.energy, 90);
+        assert_eq!(machine.progress, 679);
+        assert_eq!(machine.max_progress, 680);
+        assert_eq!(machine.rate, 90);
     }
 
     #[test]
     fn a_deeper_stack_shrinks_instead_of_leaving_a_bottle() {
-        let data = strong_strength();
+        let data = custom_potion();
         let fuel = fuel_for(Some(PotionKind::Drink), Some(&data));
         let mut machine = Machine::from_saved(0, Some(100), Some(100), Some(10));
         assert_eq!(
             machine.tick(fuel, 2),
             Step::Generating(Some(Burn {
-                duration: 1880,
-                rate: 40,
+                duration: 680,
+                rate: 90,
                 consumed: true,
                 remainder: Remainder::ShrinkOne,
             }))
         );
-        assert_eq!(machine.energy, 40);
-        assert_eq!(machine.progress, 1879);
+        assert_eq!(machine.energy, 90);
+        assert_eq!(machine.progress, 679);
     }
 
     #[test]
     fn the_rate_stays_for_the_rest_of_the_burn() {
-        let data = strong_strength();
+        let data = custom_potion();
         let fuel = fuel_for(Some(PotionKind::Drink), Some(&data));
         let mut machine = Machine::from_saved(0, Some(100), Some(100), Some(10));
         assert!(matches!(
@@ -678,8 +645,8 @@ mod tests {
             Step::Generating(Some(Burn { consumed: true, .. }))
         ));
         assert_eq!(machine.tick(None, 0), Step::Generating(None));
-        assert_eq!(machine.energy, 2 * 40);
-        assert_eq!(machine.progress, 1878);
+        assert_eq!(machine.energy, 2 * 90);
+        assert_eq!(machine.progress, 678);
     }
 
     #[test]
@@ -711,29 +678,29 @@ mod tests {
 
     #[test]
     fn a_full_buffer_pauses_mid_burn_without_generating() {
-        let data = strong_strength();
+        let data = custom_potion();
         let fuel = fuel_for(Some(PotionKind::Drink), Some(&data));
-        let mut machine = Machine::from_saved(CAPACITY_FE - 4, Some(900), Some(1880), Some(40));
+        let mut machine = Machine::from_saved(CAPACITY_FE - 4, Some(340), Some(680), Some(90));
         assert!(!machine.has_room());
         assert_eq!(machine.tick(fuel, 1), Step::Idle);
         assert_eq!(machine.energy, CAPACITY_FE - 4);
-        assert_eq!(machine.progress, 900, "the bar freezes where it paused");
+        assert_eq!(machine.progress, 340, "the bar freezes where it paused");
     }
 
     #[test]
     fn a_full_buffer_at_burn_start_consumes_no_fuel() {
-        let data = strong_strength();
+        let data = custom_potion();
         let fuel = fuel_for(Some(PotionKind::Drink), Some(&data));
-        let mut machine = Machine::from_saved(CAPACITY_FE, Some(100), Some(100), Some(40));
+        let mut machine = Machine::from_saved(CAPACITY_FE, Some(100), Some(100), Some(90));
         assert_eq!(machine.tick(fuel, 1), Step::Idle);
         assert_eq!(machine.progress, 100);
     }
 
     #[test]
     fn exactly_one_rate_of_room_still_generates() {
-        let data = strong_strength();
+        let data = custom_potion();
         let fuel = fuel_for(Some(PotionKind::Drink), Some(&data));
-        let mut machine = Machine::from_saved(CAPACITY_FE - 40, Some(1), Some(1880), Some(40));
+        let mut machine = Machine::from_saved(CAPACITY_FE - 90, Some(1), Some(680), Some(90));
         assert!(machine.has_room());
         assert_eq!(machine.tick(fuel, 1), Step::Generating(None));
         assert_eq!(machine.energy, CAPACITY_FE);

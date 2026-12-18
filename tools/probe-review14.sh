@@ -7,7 +7,7 @@
 # run. Run against 0.2.13 it is green. The same four legs live in `tools/e2e.sh` (phases DH–DK);
 # this script exists because the full scenario stops at its first failing assertion.
 #
-#   eval "$(ports/tools/launcher-game.sh env industrialforegoing)"
+#   eval "$(ports/tools/hosted workflow env (gh-slice.sh) industrialforegoing)"
 #   LEG=dk ports/industrialforegoing/tools/probe-review14.sh
 #
 # `E2E_TMP` is honoured: `/tmp` is a 7.5 GB tmpfs.

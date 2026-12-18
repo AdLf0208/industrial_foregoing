@@ -36,6 +36,10 @@ pub const SLOT_SIZE: i32 = 64;
 pub const GUNPOWDER_ID: &str = "minecraft:gunpowder";
 /// The slot predicate's TNT (`Items.TNT`).
 pub const TNT_ID: &str = "minecraft:tnt";
+/// `ExplosiveGeneratorType.onTick`'s blast radius: `world.explode(…, 3, …)`.
+pub const EXPLOSION_RADIUS: f32 = 3.0;
+/// `MycelialGeneratorTile.serverTick`'s cadence for `onTick`: `gameTime % 5 == 0`.
+pub const EXPLOSION_PERIOD_TICKS: i64 = 5;
 
 /// One fuel item's `calculate` pair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +65,13 @@ pub fn fuel_for(item_id: &str) -> Option<Fuel> {
         }),
         _ => None,
     }
+}
+
+/// The blast's centre: `ExplosiveGeneratorType.onTick` passes `pos.getX()`, `pos.getY()` and
+/// `pos.getZ()` (the block's corner as doubles), not its centre.
+#[must_use]
+pub fn explosion_center(pos: [i32; 3]) -> [f64; 3] {
+    [f64::from(pos[0]), f64::from(pos[1]), f64::from(pos[2])]
 }
 
 /// What starting one burn consumed and set (`getTimeAndPowerGeneration`'s pair).
@@ -168,6 +179,15 @@ impl Machine {
             self.progress = self.max_progress;
         }
         Step::Idle
+    }
+
+    /// `ExplosiveGeneratorType.onTick`'s due check: every fifth game tick while the smart gate
+    /// passes and the bar is burning or can start (`MycelialGeneratorTile.serverTick`).
+    #[must_use]
+    pub fn explosion_due(&self, fuel: Option<Fuel>, game_time: i64) -> bool {
+        game_time % EXPLOSION_PERIOD_TICKS == 0
+            && self.has_room()
+            && (self.progress > 0 || Self::can_start(fuel))
     }
 
     /// `consumeFuel` for the explosive type: take the fuel item, set the bar to its row.
@@ -385,6 +405,55 @@ mod tests {
             Machine::from_saved(CAPACITY_FE, Some(100), Some(100), Some(GUNPOWDER_RATE));
         assert_eq!(machine.tick(Some(GUNPOWDER)), Step::Idle);
         assert_eq!(machine.progress, 100);
+    }
+
+    #[test]
+    fn the_explosion_constants_are_the_artefacts_own_fields() {
+        assert_eq!(EXPLOSION_RADIUS, 3.0);
+        assert_eq!(EXPLOSION_PERIOD_TICKS, 5);
+    }
+
+    #[test]
+    fn the_explosion_is_due_only_every_fifth_tick_while_burning() {
+        // `onTick` is called from every fifth game tick while the smart gate
+        // passes and the bar is burning or can start (MycelialGeneratorTile:144).
+        let machine = Machine::from_saved(0, Some(399), Some(400), Some(160));
+        let gunpowder = fuel_for(GUNPOWDER_ID);
+        assert!(machine.explosion_due(gunpowder, 100));
+        assert!(machine.explosion_due(gunpowder, 105));
+        assert!(!machine.explosion_due(gunpowder, 101));
+        assert!(!machine.explosion_due(gunpowder, 104));
+        assert!(machine.explosion_due(gunpowder, 0));
+    }
+
+    #[test]
+    fn the_explosion_is_not_due_when_idle_without_fuel_or_when_the_buffer_is_full() {
+        let idle = Machine::from_saved(0, Some(0), Some(0), Some(RATE_FALLBACK));
+        assert!(
+            !idle.explosion_due(None, 100),
+            "no burn and no fuel to start one"
+        );
+        let full = Machine::from_saved(CAPACITY_FE - 4, Some(399), Some(400), Some(160));
+        assert!(!full.has_room());
+        assert!(
+            !full.explosion_due(fuel_for(GUNPOWDER_ID), 100),
+            "the smart gate pauses the explosion too"
+        );
+    }
+
+    #[test]
+    fn the_explosion_is_due_on_the_can_start_reset_tick() {
+        // An untouched bar (progress 0 of 100) with fuel present can start:
+        // upstream's onTick runs while the bar can start, not only mid-burn.
+        let machine = Machine::from_saved(0, Some(0), Some(BAR_MAX_INITIAL), Some(RATE_INITIAL));
+        let gunpowder = fuel_for(GUNPOWDER_ID);
+        assert!(machine.explosion_due(gunpowder, 100));
+        assert!(!machine.explosion_due(gunpowder, 101));
+    }
+
+    #[test]
+    fn the_explosion_centre_is_the_blocks_own_corner() {
+        assert_eq!(explosion_center([540, 101, -7]), [540.0, 101.0, -7.0]);
     }
 
     #[test]

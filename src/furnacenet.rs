@@ -112,6 +112,9 @@ impl BlockEntityPart for FurnacePart {
     /// One server tick: read the buffer, bar and slot, run the pure burn, shrink the slot (or
     /// leave its crafting remainder) when a burn started, and write the state back.
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        // Titanium's `GeneratorTile.serverTick` push: the six neighbours are served after
+        // this level's tick, when the generator is back in the world (see `queue_energy_push`).
+        crate::queue_energy_push(host.dimension(), event.pos, EXTRACTING_FE);
         let entity = &mut *event.entity;
         if entity.items.len() < INPUT_SLOTS {
             entity.items.resize(INPUT_SLOTS, None);
@@ -123,6 +126,9 @@ impl BlockEntityPart for FurnacePart {
             read_opt_int(&entity.nbt, KEY_RATE),
         );
         let burn_time = burn_time_of(host, entity.items[0].as_ref());
+        if machine.progress != 0 && machine.has_room() {
+            crate::reactornet::note_running(host, event.pos, "furnace");
+        }
         if let Step::Generating(Some(burn)) = machine.tick(burn_time)
             && burn.consumed
             && let Some(stack) = entity.items[0].take()

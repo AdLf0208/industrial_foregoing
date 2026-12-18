@@ -45,15 +45,33 @@ pub const BOOK_ID: &str = "minecraft:book";
 /// The worked row's item, a Sharpness V sword in the phase-FL leg.
 pub const DIAMOND_SWORD_ID: &str = "minecraft:diamond_sword";
 
-/// One enchantment on the fuel stack: its id and the level the stack carries
-/// it at. `calculate` sums `(14 - weight)` over the entries' definitions and
-/// `level / maxLevel` over their rows.
+/// One enchantment definition row, read at runtime from the enchantment's
+/// own data file (`data/<ns>/enchantment/<path>.json` in the selected
+/// server-data stack): the only two numbers `calculate` reads per entry.
+/// No definition travels in this package — the glue resolves it per entry
+/// through the host, and an unreadable file leaves `None`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EnchantmentDef {
+    /// The definition's `weight` (`Enchantment.weight` upstream).
+    pub weight: i32,
+    /// The definition's `max_level` (`Enchantment.getMaxLevel` upstream).
+    pub max_level: i32,
+}
+
+/// One enchantment on the fuel stack: its id, the level the stack carries
+/// it at, and its definition row when the glue resolved one at runtime.
+/// `calculate` sums `(14 - weight)` over the defined entries and
+/// `level / maxLevel` over their rows; an entry without a definition
+/// contributes to neither sum.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnchantmentData {
     /// The enchantment id (`minecraft:sharpness`).
     pub id: String,
     /// `ItemEnchantments.getLevel(holder)` for that entry.
     pub level: i32,
+    /// The runtime-resolved definition row, or `None` when its data file
+    /// was missing, unreadable or unparseable.
+    pub definition: Option<EnchantmentDef>,
 }
 
 /// One enchanted stack's `calculate` pair.
@@ -67,16 +85,18 @@ pub struct Fuel {
 
 /// `DisenchantmentGeneratorType.calculate` for an admitted stack:
 /// `Pair.of(80 * rarity, (int) (160 * level))` with rarity and level summed
-/// over the entries the vanilla table knows (an unknown id contributes to
-/// neither sum — the embedded-table limit).
+/// over the entries carrying a runtime-resolved definition (an entry
+/// without one contributes to neither sum).
 #[must_use]
 pub fn calculate(entries: &[EnchantmentData]) -> Fuel {
     let mut rarity = 0;
     let mut level = 0.0_f64;
     for entry in entries {
-        if let Some((weight, max_level)) = vanilla_row(&entry.id) {
-            rarity += 14 - weight;
-            level += f64::from(entry.level) / f64::from(max_level);
+        if let Some(definition) = entry.definition {
+            rarity += 14 - definition.weight;
+            if definition.max_level > 0 {
+                level += f64::from(entry.level) / f64::from(definition.max_level);
+            }
         }
     }
     // Java's `(int) (160 * level)` truncates toward zero; the `as` cast does the same.
@@ -98,24 +118,6 @@ pub fn fuel_for(is_enchanted_book: bool, entries: &[EnchantmentData]) -> Option<
     } else {
         None
     }
-}
-
-/// The vanilla 26.3 enchantment definitions `calculate` reads through
-/// (`(weight, max_level)` per id, from the prepared data files): an id
-/// outside the table has no row.
-#[must_use]
-pub fn vanilla_row(enchantment_id: &str) -> Option<(i32, i32)> {
-    let namespaced;
-    let id = if enchantment_id.contains(':') {
-        enchantment_id
-    } else {
-        namespaced = format!("minecraft:{enchantment_id}");
-        &namespaced
-    };
-    VANILLA_ENCHANTMENTS
-        .iter()
-        .find(|(entry, _)| *entry == id)
-        .map(|(_, row)| *row)
 }
 
 /// What starting one burn consumed and set (`getTimeAndPowerGeneration`'s pair).
@@ -258,69 +260,34 @@ impl Machine {
     }
 }
 
-/// The vanilla 26.3 enchantment definitions (`weight`, `max_level` per id,
-/// from the prepared `data/minecraft/enchantment/*.json` files): the only
-/// two numbers `calculate` reads per entry.
-const VANILLA_ENCHANTMENTS: &[(&str, (i32, i32))] = &[
-    ("minecraft:aqua_affinity", (2, 1)),
-    ("minecraft:bane_of_arthropods", (5, 5)),
-    ("minecraft:binding_curse", (1, 1)),
-    ("minecraft:blast_protection", (2, 4)),
-    ("minecraft:breach", (2, 4)),
-    ("minecraft:channeling", (1, 1)),
-    ("minecraft:density", (5, 5)),
-    ("minecraft:depth_strider", (2, 3)),
-    ("minecraft:efficiency", (10, 5)),
-    ("minecraft:feather_falling", (5, 4)),
-    ("minecraft:fire_aspect", (2, 2)),
-    ("minecraft:fire_protection", (5, 4)),
-    ("minecraft:flame", (2, 1)),
-    ("minecraft:fortune", (2, 3)),
-    ("minecraft:frost_walker", (2, 2)),
-    ("minecraft:impaling", (2, 5)),
-    ("minecraft:infinity", (1, 1)),
-    ("minecraft:knockback", (5, 2)),
-    ("minecraft:looting", (2, 3)),
-    ("minecraft:loyalty", (5, 3)),
-    ("minecraft:luck_of_the_sea", (2, 3)),
-    ("minecraft:lunge", (5, 3)),
-    ("minecraft:lure", (2, 3)),
-    ("minecraft:mending", (2, 1)),
-    ("minecraft:multishot", (2, 1)),
-    ("minecraft:piercing", (10, 4)),
-    ("minecraft:power", (10, 5)),
-    ("minecraft:projectile_protection", (5, 4)),
-    ("minecraft:protection", (10, 4)),
-    ("minecraft:punch", (2, 2)),
-    ("minecraft:quick_charge", (5, 3)),
-    ("minecraft:respiration", (2, 3)),
-    ("minecraft:riptide", (2, 3)),
-    ("minecraft:sharpness", (10, 5)),
-    ("minecraft:silk_touch", (1, 1)),
-    ("minecraft:smite", (5, 5)),
-    ("minecraft:soul_speed", (1, 3)),
-    ("minecraft:sweeping_edge", (2, 3)),
-    ("minecraft:swift_sneak", (1, 3)),
-    ("minecraft:thorns", (1, 3)),
-    ("minecraft:unbreaking", (5, 3)),
-    ("minecraft:vanishing_curse", (1, 1)),
-    ("minecraft:wind_burst", (2, 3)),
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn enchantment(id: &str, level: i32) -> EnchantmentData {
+    fn enchantment(id: &str, level: i32, definition: Option<EnchantmentDef>) -> EnchantmentData {
         EnchantmentData {
             id: id.to_owned(),
             level,
+            definition,
         }
     }
 
-    /// The worked row's entries: Sharpness V on a diamond sword.
-    fn sharpness_v() -> Vec<EnchantmentData> {
-        vec![enchantment("minecraft:sharpness", 5)]
+    /// Synthetic entry: level 3 of a definition with weight 6 and max level
+    /// 4 (invented numbers — no vanilla row), so its pair is
+    /// `(14 - 6) * 80 = 640` ticks at `(int) (160 * 3 / 4) = 120` FE/t.
+    fn synthetic_entry() -> EnchantmentData {
+        enchantment(
+            "example:synthetic",
+            3,
+            Some(EnchantmentDef {
+                weight: 6,
+                max_level: 4,
+            }),
+        )
+    }
+
+    fn synthetic_entries() -> Vec<EnchantmentData> {
+        vec![synthetic_entry()]
     }
 
     #[test]
@@ -347,67 +314,86 @@ mod tests {
     }
 
     #[test]
-    fn the_vanilla_table_is_the_26_3_definitions() {
-        assert_eq!(vanilla_row("minecraft:sharpness"), Some((10, 5)));
-        assert_eq!(vanilla_row("sharpness"), Some((10, 5)));
-        assert_eq!(vanilla_row("minecraft:protection"), Some((10, 4)));
-        assert_eq!(vanilla_row("minecraft:mending"), Some((2, 1)));
-        assert_eq!(vanilla_row("minecraft:not_an_enchantment"), None);
-        assert_eq!(VANILLA_ENCHANTMENTS.len(), 43);
-    }
-
-    #[test]
-    fn a_sharpness_v_sword_burns_320_ticks_at_160() {
-        // Pair.of((14 - 10) * 80, (int) (160 * (5 / 5))) = Pair.of(320, 160).
+    fn an_entry_without_a_definition_contributes_nothing() {
+        // The runtime-resolution limit: no resolved definition (missing,
+        // unreadable or unparseable data file) means no rarity and no
+        // level fraction — defined neighbours still count.
+        let unresolved = enchantment("example:unresolved", 5, None);
         assert_eq!(
-            calculate(&sharpness_v()),
+            calculate(std::slice::from_ref(&unresolved)),
             Fuel {
-                duration: 320,
-                rate: 160
+                duration: 0,
+                rate: 0
             }
         );
         assert_eq!(
-            fuel_for(false, &sharpness_v()),
+            calculate(&[unresolved, synthetic_entry()]),
+            Fuel {
+                duration: 640,
+                rate: 120
+            }
+        );
+    }
+
+    #[test]
+    fn a_single_defined_entry_burns_its_computed_pair() {
+        // Pair.of((14 - 6) * 80, (int) (160 * (3 / 4))) = Pair.of(640, 120).
+        assert_eq!(
+            calculate(&synthetic_entries()),
+            Fuel {
+                duration: 640,
+                rate: 120
+            }
+        );
+        assert_eq!(
+            fuel_for(false, &synthetic_entries()),
             Some(Fuel {
-                duration: 320,
-                rate: 160
+                duration: 640,
+                rate: 120
             })
         );
     }
 
     #[test]
     fn every_entry_adds_its_rarity_and_its_level_fraction() {
-        // Sharpness V ((14-10), 5/5) + Unbreaking III ((14-5), 3/3):
-        // rarity 4 + 9 = 13 -> 1040 ticks; level 2.0 -> 320 FE/t.
+        // Synthetic definitions (6, max 4) at level 3 plus (9, max 2) at
+        // level 2: rarity (14-6) + (14-9) = 13 -> 1040 ticks; level
+        // 3/4 + 2/2 = 1.75 -> 280 FE/t.
         let entries = vec![
-            enchantment("minecraft:sharpness", 5),
-            enchantment("minecraft:unbreaking", 3),
+            synthetic_entry(),
+            enchantment(
+                "example:other",
+                2,
+                Some(EnchantmentDef {
+                    weight: 9,
+                    max_level: 2,
+                }),
+            ),
         ];
         assert_eq!(
             calculate(&entries),
             Fuel {
                 duration: 1040,
-                rate: 320
+                rate: 280
             }
         );
     }
 
     #[test]
     fn the_rate_cast_truncates_like_javas_int_cast() {
-        // Sharpness III: level 3/5 = 0.6, (int) (160 * 0.6) = 96.
+        // Level 1 of max 3: (int) (160 * 1/3) = (int) 53.33.. = 53.
         assert_eq!(
-            calculate(&[enchantment("minecraft:sharpness", 3)]),
+            calculate(&[enchantment(
+                "example:third",
+                1,
+                Some(EnchantmentDef {
+                    weight: 6,
+                    max_level: 3,
+                }),
+            )]),
             Fuel {
-                duration: 320,
-                rate: 96
-            }
-        );
-        // Mending I: rarity (14-2) = 12 -> 960 ticks at (int) (160 * 1) = 160.
-        assert_eq!(
-            calculate(&[enchantment("minecraft:mending", 1)]),
-            Fuel {
-                duration: 960,
-                rate: 160
+                duration: 640,
+                rate: 53
             }
         );
     }
@@ -424,26 +410,24 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_enchantment_contributes_nothing() {
-        // The embedded-table limit: an id outside the vanilla table adds to
-        // neither sum (custom/modded definitions are unreachable here).
-        let entries = vec![
-            enchantment("minecraft:not_an_enchantment", 5),
-            enchantment("minecraft:sharpness", 5),
-        ];
+    fn an_unresolved_enchantment_alone_calculates_zero_zero() {
+        // The predicate admits the stack (entries exist), but with no
+        // resolved definition for any entry the pair is Pair.of(0, 0) —
+        // the same row the empty enchanted book calculates.
+        let entries = vec![enchantment("example:unresolved", 5, None)];
         assert_eq!(
             calculate(&entries),
-            Fuel {
-                duration: 320,
-                rate: 160
-            }
-        );
-        assert_eq!(
-            calculate(&[enchantment("minecraft:not_an_enchantment", 5)]),
             Fuel {
                 duration: 0,
                 rate: 0
             }
+        );
+        assert_eq!(
+            fuel_for(false, &entries),
+            Some(Fuel {
+                duration: 0,
+                rate: 0
+            })
         );
     }
 
@@ -460,14 +444,14 @@ mod tests {
             })
         );
         assert_eq!(
-            fuel_for(true, &sharpness_v()),
+            fuel_for(true, &synthetic_entries()),
             Some(Fuel {
-                duration: 320,
-                rate: 160
+                duration: 640,
+                rate: 120
             })
         );
         assert_eq!(fuel_for(false, &[]), None);
-        assert!(fuel_for(false, &sharpness_v()).is_some());
+        assert!(fuel_for(false, &synthetic_entries()).is_some());
     }
 
     #[test]
@@ -481,14 +465,14 @@ mod tests {
 
     #[test]
     fn saved_values_clamp_to_the_buffer_and_bar() {
-        let machine = Machine::from_saved(900_000, Some(320), Some(320), Some(160));
+        let machine = Machine::from_saved(900_000, Some(640), Some(640), Some(120));
         assert_eq!(machine.energy, CAPACITY_FE);
         assert_eq!(
-            machine.progress, 320,
+            machine.progress, 640,
             "a saved bar is not re-clamped to its length"
         );
-        assert_eq!(machine.max_progress, 320);
-        assert_eq!(machine.rate, 160);
+        assert_eq!(machine.max_progress, 640);
+        assert_eq!(machine.rate, 120);
         let machine = Machine::from_saved(-5, None, None, None);
         assert_eq!(machine.energy, 0);
         assert_eq!(machine.progress, 0);
@@ -504,7 +488,7 @@ mod tests {
 
     #[test]
     fn can_start_needs_a_fuel_row_and_an_empty_output() {
-        let fuel = fuel_for(false, &sharpness_v());
+        let fuel = fuel_for(false, &synthetic_entries());
         assert!(Machine::can_start(fuel, true));
         assert!(!Machine::can_start(fuel, false), "slot 1 must be empty");
         assert!(!Machine::can_start(None, true));
@@ -515,7 +499,7 @@ mod tests {
     fn an_idle_bar_with_fuel_only_resets_to_full_without_consuming() {
         // MultiProgressBarHandler: progress 0 of max 100 with fuel present sets progress = max;
         // the fuel is consumed on the *next* tick's onStart.
-        let fuel = fuel_for(false, &sharpness_v());
+        let fuel = fuel_for(false, &synthetic_entries());
         let mut machine = Machine::from_saved(0, Some(0), Some(100), Some(10));
         assert_eq!(machine.tick(fuel, false, true), Step::Idle);
         assert_eq!(machine.progress, 100);
@@ -524,39 +508,39 @@ mod tests {
     }
 
     #[test]
-    fn a_primed_full_bar_consumes_one_sword_and_generates_at_160() {
-        let fuel = fuel_for(false, &sharpness_v());
+    fn a_primed_full_bar_consumes_one_stack_and_generates_at_120() {
+        let fuel = fuel_for(false, &synthetic_entries());
         let mut machine = Machine::from_saved(0, Some(100), Some(100), Some(10));
         assert_eq!(
             machine.tick(fuel, false, true),
             Step::Generating(Some(Burn {
-                duration: 320,
-                rate: 160,
+                duration: 640,
+                rate: 120,
                 consumed: true,
                 output_book: false,
             }))
         );
-        assert_eq!(machine.energy, 160);
-        assert_eq!(machine.progress, 319);
-        assert_eq!(machine.max_progress, 320);
-        assert_eq!(machine.rate, 160);
+        assert_eq!(machine.energy, 120);
+        assert_eq!(machine.progress, 639);
+        assert_eq!(machine.max_progress, 640);
+        assert_eq!(machine.rate, 120);
     }
 
     #[test]
     fn a_primed_enchanted_book_leaves_a_book_in_the_output() {
-        let fuel = fuel_for(true, &sharpness_v());
+        let fuel = fuel_for(true, &synthetic_entries());
         let mut machine = Machine::from_saved(0, Some(100), Some(100), Some(10));
         assert_eq!(
             machine.tick(fuel, true, true),
             Step::Generating(Some(Burn {
-                duration: 320,
-                rate: 160,
+                duration: 640,
+                rate: 120,
                 consumed: true,
                 output_book: true,
             }))
         );
-        assert_eq!(machine.energy, 160);
-        assert_eq!(machine.progress, 319);
+        assert_eq!(machine.energy, 120);
+        assert_eq!(machine.progress, 639);
     }
 
     #[test]
@@ -578,7 +562,7 @@ mod tests {
         // canStart's slot1-empty arm: with the output occupied the primed bar
         // fails to the fallback and neither slot moves (the enforced-
         // predicate deviation's occupied-output half).
-        let fuel = fuel_for(false, &sharpness_v());
+        let fuel = fuel_for(false, &synthetic_entries());
         let mut machine = Machine::from_saved(5_000, Some(100), Some(100), Some(10));
         assert_eq!(machine.tick(fuel, false, false), Step::Idle);
         assert_eq!(machine.energy, 5_000);
@@ -588,15 +572,15 @@ mod tests {
 
     #[test]
     fn the_rate_stays_for_the_rest_of_the_burn() {
-        let fuel = fuel_for(false, &sharpness_v());
+        let fuel = fuel_for(false, &synthetic_entries());
         let mut machine = Machine::from_saved(0, Some(100), Some(100), Some(10));
         assert!(matches!(
             machine.tick(fuel, false, true),
             Step::Generating(Some(Burn { consumed: true, .. }))
         ));
         assert_eq!(machine.tick(None, false, false), Step::Generating(None));
-        assert_eq!(machine.energy, 2 * 160);
-        assert_eq!(machine.progress, 318);
+        assert_eq!(machine.energy, 2 * 120);
+        assert_eq!(machine.progress, 638);
     }
 
     #[test]
@@ -625,26 +609,26 @@ mod tests {
 
     #[test]
     fn a_full_buffer_pauses_mid_burn_without_generating() {
-        let fuel = fuel_for(false, &sharpness_v());
-        let mut machine = Machine::from_saved(CAPACITY_FE - 4, Some(160), Some(320), Some(160));
+        let fuel = fuel_for(false, &synthetic_entries());
+        let mut machine = Machine::from_saved(CAPACITY_FE - 4, Some(320), Some(640), Some(120));
         assert!(!machine.has_room());
         assert_eq!(machine.tick(fuel, false, true), Step::Idle);
         assert_eq!(machine.energy, CAPACITY_FE - 4);
-        assert_eq!(machine.progress, 160, "the bar freezes where it paused");
+        assert_eq!(machine.progress, 320, "the bar freezes where it paused");
     }
 
     #[test]
     fn a_full_buffer_at_burn_start_consumes_no_fuel() {
-        let fuel = fuel_for(false, &sharpness_v());
-        let mut machine = Machine::from_saved(CAPACITY_FE, Some(100), Some(100), Some(160));
+        let fuel = fuel_for(false, &synthetic_entries());
+        let mut machine = Machine::from_saved(CAPACITY_FE, Some(100), Some(100), Some(120));
         assert_eq!(machine.tick(fuel, false, true), Step::Idle);
         assert_eq!(machine.progress, 100);
     }
 
     #[test]
     fn exactly_one_rate_of_room_still_generates() {
-        let fuel = fuel_for(false, &sharpness_v());
-        let mut machine = Machine::from_saved(CAPACITY_FE - 160, Some(1), Some(320), Some(160));
+        let fuel = fuel_for(false, &synthetic_entries());
+        let mut machine = Machine::from_saved(CAPACITY_FE - 120, Some(1), Some(640), Some(120));
         assert!(machine.has_room());
         assert_eq!(machine.tick(fuel, false, true), Step::Generating(None));
         assert_eq!(machine.energy, CAPACITY_FE);

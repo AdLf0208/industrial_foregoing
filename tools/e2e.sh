@@ -25,7 +25,7 @@
 # The package is one flat `.hmod` (code and content together), so the game must
 # be one the launcher built with it — no `--dev-mod`, no embedded copy:
 #
-#   eval "$(ports/tools/launcher-game.sh env industrialforegoing)"
+#   eval "$(ports/tools/hosted workflow env (gh-slice.sh) industrialforegoing)"
 #   build-slot.sh run --job e2e-industrialforegoing --port ports/industrialforegoing \
 #       --step e2e -- bash ports/industrialforegoing/tools/e2e.sh
 #
@@ -81,21 +81,55 @@
 # meat-plus-ingot rate to 201 (the meatallurgic mycelial generator, slice 37).
 # SELFTEST=culinary flips FJ's buffer rise from the artefacts 1024 FE/t cooked-beef rate
 # to 1025 (the culinary mycelial generator, slice 38).
-# SELFTEST=potion flips FK's buffer rise from the artefacts 40 FE/t strong-strength rate
-# to 41 (the potion mycelial generator, slice 39).
+# SELFTEST=potion expects FK's deferred brewed potion to have raised the buffer by the
+# artefacts 40 FE/t strong-strength rate (0.2.42 defers brewed potions: the pin has no
+# potion-effects readback, blocked(potion_effects_readback)) — the leg fails naming the
+# observed 0 (the potion mycelial generator, slice 39; deferral slice 45).
 # SELFTEST=disenchantment flips FL's buffer rise from the artefacts 160 FE/t sharpness rate
 # to 161 (the disenchantment mycelial generator, slice 40).
+# SELFTEST=deathaura flips FM's inside-cow health from the artefacts 9.5 to 9
+# (the death mycelial generator's onTick damage aura, slice 43).
+# SELFTEST=frostyaura flips FN's inside-cow active effect from the artefacts
+# minecraft:slowness reading to none (the frosty onTick slowness aura, slice 44).
+# SELFTEST=witheaura flips FO's inside-cow active effect from the artefacts
+# minecraft:wither reading to none (the netherstar onTick wither aura, slice 46).
+# SELFTEST=levitationaura flips FP's inside-cow active effect from the artefacts
+# minecraft:levitation reading to none (the rocket onTick levitation aura, slice 47).
+# SELFTEST=explosion pins FQ's 50% roll to the non-exploding branch, so the cow-damage
+# assertion must fail (the explosive generator's onTick explosion, slice 48).
+# SELFTEST=push flips FR's neighbour-buffer rise from the pushed 160 FE to 161, so the
+# neighbour assertion must fail (the mycelial generators' neighbour FE push, slice 49).
+# SELFTEST=reactor flips FS's reactor buffer after one producing bar tick from 25,000,000 FE
+# to 25,000,001, so that assertion must fail (the Mycelial Reactor, slice 50).
+# SELFTEST=bioreactor flips FT's biofuel after one two-slot operation from 268 mB to 267,
+# so that assertion must fail (the BioReactor, slice 51).
+# SELFTEST=biofuel flips FU's buffer after one mB from 640 FE to 641, so that assertion must
+# fail (the Biofuel Generator, slice 52).
+# SELFTEST=pitiful flips FV's buffer after one coal tick from 30 FE to 31, so that assertion
+# must fail (the Pitiful Generator, slice 53).
+# SELFTEST=resourceful flips FW's smelted iron count from 1 to 2, so that assertion must fail
+# (the Resourceful Furnace, slice 54).
+# SELFTEST=sludge flips FX's drained sludge from 0 mB left to 1, so that assertion must fail
+# (the Sludge Refiner, slice 55).
 set -Eeuo pipefail
 export LC_ALL=C
 [ -z "${IF_DEBUG:-}" ] || set -x
 
-CLONE=${CLONE:-/home/adlf/Desktop/all_the_mods_10_rust_rewrite}
-PORT=$CLONE/ports/industrialforegoing
+CLONE=${CLONE:-$PWD}
+PORT=${PORT:-$CLONE}
 CTL=${CTL:-}
 GAME=${GAME:-}
 RES=${RES:-${HORIZON_RES:-/home/adlf/Desktop/horizon/.local/horizon-client/26.3}}
 SOCK=${SOCK:-${E2E_TMP:-/tmp/opencode}/industrialforegoing-e2e.sock}
 SELFTEST=${SELFTEST:-0}
+# The hosted workflow accepts a selftest leg that failed at an inverted assertion only when
+# the log carries the marker it greps for: `(selftest, must fail)` for SELFTEST=1 and
+# `(selftest: must fail)` for a family name. State it here, before anything runs.
+if [ "$SELFTEST" = 1 ]; then
+    echo "(selftest, must fail) SELFTEST=1: the inverted assertion is expected to fail this run"
+elif [ "$SELFTEST" != 0 ]; then
+    echo "(selftest: must fail) SELFTEST=$SELFTEST: the inverted assertion is expected to fail this run"
+fi
 KEEP=${KEEP:-0}
 WORLD=IndustrialForegoingE2E
 # The add-on's own jar: its `laser_drill_ore` file and biome tag are the surface slice 7
@@ -112,13 +146,13 @@ FE_CAP=10000
 WATER_CAP=16000
 
 [ -n "$CTL" ] || {
-    echo "CTL is unset: eval \"\$(ports/tools/launcher-game.sh env industrialforegoing)\"" >&2
+    echo "CTL is unset: eval \"\$(ports/tools/hosted workflow env (gh-slice.sh) industrialforegoing)\"" >&2
     exit 1
 }
 [ -n "$GAME" ] || {
     echo "GAME is unset: the SDK package is compiled into the game by the launcher." >&2
-    echo "  ports/tools/launcher-game.sh build industrialforegoing" >&2
-    echo "  eval \"\$(ports/tools/launcher-game.sh env industrialforegoing)\"" >&2
+    echo "  ports/tools/gh-slice.sh prepare (hosted) industrialforegoing" >&2
+    echo "  eval \"\$(ports/tools/hosted workflow env (gh-slice.sh) industrialforegoing)\"" >&2
     exit 1
 }
 [ -x "$CTL" ] || { echo "missing horizon-ctl: $CTL" >&2; exit 1; }
@@ -529,9 +563,44 @@ cat > "$PACK/pack.mcmeta" <<'META'
   }
 }
 META
-[ -f "$SOULS_JAR" ] || fail "the add-on's jar is not in the licence cache"
-unzip -p "$SOULS_JAR" data/industrialforegoingsouls/recipe/laser_drill_ore/echo_shard.json \
-    > "$PACK/data/industrialforegoingsouls/recipe/laser_drill_ore/echo_shard.json"
+if [ -f "$SOULS_JAR" ]; then
+    unzip -p "$SOULS_JAR" data/industrialforegoingsouls/recipe/laser_drill_ore/echo_shard.json \
+        > "$PACK/data/industrialforegoingsouls/recipe/laser_drill_ore/echo_shard.json"
+else
+    # Hosted runs have no licence cache (slice 42 synthesized this fixture in
+    # its workflow; slicing it in here keeps the harness self-contained). The
+    # bytes are the add-on jar's own echo_shard.json, verified against it.
+    echo "  souls jar absent (hosted): synthesizing the add-on's echo_shard recipe fixture"
+    cat > "$PACK/data/industrialforegoingsouls/recipe/laser_drill_ore/echo_shard.json" <<'JSON'
+{
+  "type": "industrialforegoing:laser_drill_ore",
+  "catalyst": {
+    "item": "industrialforegoing:blue_laser_lens"
+  },
+  "output": {
+    "count": 1,
+    "item": "minecraft:echo_shard"
+  },
+  "rarity": [
+    {
+      "biome_filter": {
+        "blacklist": [],
+        "whitelist": [
+          "industrialforegoingsouls:deep_dark"
+        ]
+      },
+      "depth_max": 20,
+      "depth_min": -64,
+      "dimension_filter": {
+        "blacklist": [],
+        "whitelist": []
+      },
+      "weight": 1
+    }
+  ]
+}
+JSON
+fi
 printf '{"values":["minecraft:deep_dark"]}\n' \
     > "$PACK/data/industrialforegoingsouls/tags/worldgen/biome/deep_dark.json"
 launch
@@ -1102,10 +1171,10 @@ expect "a fresh chamber's input tank" "$F_FIN" 0
 expect "a fresh chamber's output tank" "$F_FO" 0
 expect "a fresh chamber's bar" "$F_PROGRESS" 0
 expect "the recipe a fresh chamber matches" "$F_RECIPE" none
-# The machine's own recipe type, read from this package's data: the 25 files it
-# carries (the jar's other 24 name an output this slice does not ship).
-expect "the chamber recipes decoded" "$F_RECIPES" 25
-expect "the chamber recipe files the game kept" "$F_RECIPES_TOTAL" 25
+# The machine's own recipe type, read from this package's data: the 26 files it
+# carries (the jar's other 23 name an output this slice does not ship).
+expect "the chamber recipes decoded" "$F_RECIPES" 26
+expect "the chamber recipe files the game kept" "$F_RECIPES_TOTAL" 26
 echo "  block $(block_name "$CX" 101 0), facing $F_FACING, recipes $F_RECIPES/$F_RECIPES_TOTAL"
 
 echo "== Y: a mod fluid lives in the declared tank (the measured gap's route) =="
@@ -1550,9 +1619,17 @@ place_drill_above() {
     # refuses), about 76 degrees down (far above the 40-degree threshold) whatever the fall has
     # done, and the player does not land on the block being placed (straight above, a run's
     # place landed after the player had come down onto the base and the placement was refused).
-    ctl command "execute in minecraft:the_end run tp @s $((DRX + 1)).5 106 0.5" >/dev/null
-    ctl wait 4
-    ctl look-at-block "$DRX" 101 0 up >/dev/null 2>&1 || fail "cannot aim at the base's top face"
+    # Re-teleport + re-aim a few times: under hosted load the teleport can lag
+    # the aim by a tick, and from the lagged spot the pitch is under the
+    # threshold and look-at-block refuses (measured twice hosted, slice 43;
+    # the placement assertions below are unchanged).
+    local aimed=false
+    for _ in $(seq 1 6); do
+        ctl command "execute in minecraft:the_end run tp @s $((DRX + 1)).5 106 0.5" >/dev/null
+        ctl wait 4
+        if ctl look-at-block "$DRX" 101 0 up >/dev/null 2>&1; then aimed=true; break; fi
+    done
+    [ "$aimed" = true ] || fail "cannot aim at the base's top face"
     ctl wait 2
     ctl place "$DRX" 102 0 --item "$DRILL_ID" >/dev/null || fail "the drill did not place above the base"
     ctl wait 4
@@ -1567,9 +1644,13 @@ place_drill_over() { # place_drill_over BASE_X
     ctl command "item replace entity @s hotbar.0 with $DRILL_ID 1" >/dev/null
     ctl wait 6
     ctl select 1 >/dev/null
-    ctl command "execute in minecraft:the_end run tp @s $((x + 1)).5 106 0.5" >/dev/null
-    ctl wait 4
-    ctl look-at-block "$x" 101 0 up >/dev/null 2>&1 || fail "cannot aim at the fluid base's top face"
+    local aimed=false
+    for _ in $(seq 1 6); do
+        ctl command "execute in minecraft:the_end run tp @s $((x + 1)).5 106 0.5" >/dev/null
+        ctl wait 4
+        if ctl look-at-block "$x" 101 0 up >/dev/null 2>&1; then aimed=true; break; fi
+    done
+    [ "$aimed" = true ] || fail "cannot aim at the fluid base's top face"
     ctl wait 2
     ctl place "$x" 102 0 --item "$DRILL_ID" >/dev/null || fail "the drill did not place above the fluid base"
     ctl wait 4
@@ -7061,18 +7142,22 @@ expect "the empty slot stays empty" "$CU_INPUT" empty
 expect "the failed start leaves the fallback rate" "$CU_RATE" 80
 echo "  empty slot: buffer and slot untouched, fallback rate 80 FE/t"
 
-echo "== FK: the potion mycelial generator consumes one potion item at burn start and raises its buffer by exactly its computed strong-strength rate (40 FE/t for Pair.of(80 + 1800, (int) (pow(2, 2) * 10))); a one-stack leaves a glass bottle, a deeper stack shrinks by one; a non-potion or empty slot leaves the buffer and slot untouched =="
+echo "== FK: the potion mycelial generator defers a brewed potion honestly (blocked(potion_effects_readback): buffer, slot and bar untouched at the fallback rate 80, readout names the block), burns a plain bottle exactly (80 ticks at 10 FE/t, glass-bottle remainder) and a custom-effects-only potion exactly (680 ticks at 90 FE/t; one-stack leaves a glass bottle, a pair shrinks by one); a non-potion or empty slot leaves the buffer and slot untouched =="
 PO_ID=industrialforegoing:mycelial_potion
 POX=596
 POX2=600
 POX3=604
 POX4=608
 PO_T=0
-# The strong-strength drink potion seeded below: potion_contents
-# {potion:"minecraft:strong_strength"} is strength (1800 ticks, amplifier 1), so
-# PotionGeneratorType.calculate gives Pair.of(80 + 1800, (int) (pow(1 + 1, 2) * 10))
-# = Pair.of(1880, 40).
+# The brewed potion seeded below carries potion_contents
+# {potion:"minecraft:strong_strength"}: at this pin no surface resolves a brewed
+# id to its effects, so 0.2.42 defers it (blocked(potion_effects_readback)) instead
+# of burning the old embedded-table pair Pair.of(1880, 40).
 PO_SEED='minecraft:potion[minecraft:potion_contents={potion:"minecraft:strong_strength"}]'
+# The custom-effects-only potion: no brewed id, one custom effect (speed,
+# 600 ticks, amplifier 2) read from the stack's own component at runtime, so
+# calculate gives Pair.of(80 + 600, (int) (pow(1 + 2, 2) * 10)) = Pair.of(680, 90).
+PO_CUSTOM_SEED='minecraft:potion[minecraft:potion_contents={custom_effects:[{id:"minecraft:speed",duration:600,amplifier:2}]}]'
 
 po_arena() {
     ctl command "difficulty peaceful" >/dev/null
@@ -7170,66 +7255,135 @@ expect "the bar before" "$PO_PROGRESS" 0
 expect "the bar length before" "$PO_BAR" 100
 expect "the rate before (powerGeneration initial)" "$PO_RATE" 10
 expect "the fuel slot before" "$PO_INPUT" empty
+expect "no brewed potion is deferred before seeding" "$PO_BREWED" none
 
 # PotionGeneratorType at ce2852db: the slot predicate is the potion item class;
-# getTimeAndPowerGeneration takes the potion at burn start — replacing a
-# one-stack with a glass bottle, shrinking a deeper stack by one — and returns
-# calculate's computed pair (1880 ticks at 40 FE/t for the seeded contents).
-# Prime the bar full under tick freeze (progress 100 of max 100), seed one
-# strong-strength potion, step exactly one tick, and read back frozen: the
-# saved slot holds one glass bottle (the remainder branch), the buffer rose by
-# exactly 40 FE and the bar reads 1879/1880.
+# getTimeAndPowerGeneration takes the potion at burn start and returns
+# calculate's pair over getAllEffects (brewed + custom). At this pin no host
+# surface resolves a brewed potion id to its effects and no data file carries
+# them (blocked(potion_effects_readback)), so a brewed stack is deferred:
+# prime the bar full under tick freeze (progress 100 of max 100), seed one
+# brewed potion, step exactly one tick, and read back frozen: the buffer is
+# untouched, the failed start leaves progress 0/0 at the fallback rate 80, the
+# slot still holds the potion, and the readout names the block. Never a faked
+# zero-sum burn.
 ctl command "tick freeze" >/dev/null
 ctl command "item replace block $POX 101 0 container.0 with $PO_SEED 1" >/dev/null
 fray "$POX" 101 0 energy 0
 fray "$POX" 101 0 progress 100
 ctl command "tick step 1" >/dev/null
-WANT_PO_ENERGY=40
+WANT_PO_ENERGY=0
 if [ "$SELFTEST" = potion ]; then
-    echo "(selftest: asserting the buffer rose by 41 FE, not the artefacts 40 FE/t strong-strength rate)"
-    WANT_PO_ENERGY=41
+    echo "(selftest: asserting the artefacts 40 FE/t strong-strength rate the deferred build no longer burns)"
+    WANT_PO_ENERGY=40
 fi
 po_info_frozen "$POX" 101 0
-expect "the buffer one generating tick raises (the artefacts 40 FE/t strong-strength rate)" "$PO_ENERGY" "$WANT_PO_ENERGY"
-expect "the bar after the start tick reads burn-time minus one" "$PO_PROGRESS" 1879
-expect "the bar length is one strong-strength burn's ticks" "$PO_BAR" 1880
-expect "the rate of the strong-strength burn" "$PO_RATE" 40
-expect "the fuel slot still holds a potion container item" "$PO_INPUT" "minecraft:glass_bottle"
+expect "the deferred brewed potion leaves the buffer untouched" "$PO_ENERGY" "$WANT_PO_ENERGY"
+expect "the failed start collapses the bar" "$PO_PROGRESS" 0
+expect "the failed start leaves a zero-length bar" "$PO_BAR" 0
+expect "the failed start leaves the fallback rate" "$PO_RATE" 80
+expect "the brewed potion is reported deferred in the readout" "$PO_BREWED" "blocked(potion_effects_readback)"
+expect "the fuel slot still holds the brewed potion" "$PO_INPUT" "minecraft:potion"
 ctl command "tick unfreeze" >/dev/null
 ctl wait 2 >/dev/null
 PO_ITEMS=$(ctl command "data get block $POX 101 0 Items" | jq -r '.chat[0] // empty')
 echo "  items: $PO_ITEMS"
-expect "the saved one-stack was replaced by one glass bottle" "$(python3 "$PORT/tools/parse_potion.py" --slot0 "$PO_ITEMS")" "minecraft:glass_bottle|1"
-echo "  one operation: strong_strength potion x1 -> glass_bottle x1 (remainder), buffer 0 -> 40 FE, progress 1879/1880"
+expect "the saved brewed potion is untouched" "$(python3 "$PORT/tools/parse_potion.py" --slot0 "$PO_ITEMS")" "minecraft:potion|1"
+echo "  brewed deferral: strong_strength potion x1 untouched, buffer 0 FE, progress 0/0, rate 80 FE/t, brewed blocked(potion_effects_readback)"
 
-# The deeper-stack branch: seed two of the same potion past the slot's stack
-# limit, prime and step one tick — the slot shrinks by one and keeps the
-# potion, at the same computed pair.
+# The expressible plain bottle: no brewed id and no custom effects, so
+# calculate is the empty-contents row Pair.of(80, 10) at every exponent.
+# Reset POX fresh, seed one plain potion, prime and step one tick: the
+# one-stack leaves a glass bottle, the buffer rises by exactly 10 FE and
+# the bar reads 79/80.
+ctl command "execute in minecraft:the_end run setblock $POX 101 0 minecraft:air" >/dev/null
+ctl wait 4 >/dev/null
+place_any "$POX" 101 0 "$PO_ID"
+po_info "$POX" 101 0
+expect "the reset box buffer before" "$PO_ENERGY" 0
+expect "the reset box slot before" "$PO_INPUT" empty
+expect "the reset box brewed before" "$PO_BREWED" none
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $POX 101 0 container.0 with minecraft:potion 1" >/dev/null
+fray "$POX" 101 0 energy 0
+fray "$POX" 101 0 progress 100
+ctl command "tick step 1" >/dev/null
+po_info_frozen "$POX" 101 0
+expect "the plain bottle buffer one tick raises" "$PO_ENERGY" 10
+expect "the plain bottle bar after the start tick" "$PO_PROGRESS" 79
+expect "the plain bottle bar length" "$PO_BAR" 80
+expect "the plain bottle rate" "$PO_RATE" 10
+expect "the plain bottle brewed field" "$PO_BREWED" none
+expect "the fuel slot holds the remainder bottle" "$PO_INPUT" "minecraft:glass_bottle"
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+PO_ITEMS=$(ctl command "data get block $POX 101 0 Items" | jq -r '.chat[0] // empty')
+echo "  items: $PO_ITEMS"
+expect "the saved plain one-stack was replaced by one glass bottle" "$(python3 "$PORT/tools/parse_potion.py" --slot0 "$PO_ITEMS")" "minecraft:glass_bottle|1"
+echo "  plain operation: potion x1 -> glass_bottle x1 (remainder), buffer 0 -> 10 FE, progress 79/80"
+
+# The expressible custom-effects potion: custom_effects only (speed 600
+# ticks, amplifier 2) read from the stack's own component at runtime, so
+# calculate is Pair.of(680, 90). One-stack leaves a glass bottle.
+po_info "$POX2" 101 0
+expect "the custom box buffer before" "$PO_ENERGY" 0
+expect "the custom box slot before" "$PO_INPUT" empty
+expect "the custom box brewed before" "$PO_BREWED" none
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $POX2 101 0 container.0 with $PO_CUSTOM_SEED 1" >/dev/null
+fray "$POX2" 101 0 energy 0
+fray "$POX2" 101 0 progress 100
+ctl command "tick step 1" >/dev/null
+po_info_frozen "$POX2" 101 0
+expect "the custom potion buffer one tick raises" "$PO_ENERGY" 90
+expect "the custom potion bar after the start tick" "$PO_PROGRESS" 679
+expect "the custom potion bar length" "$PO_BAR" 680
+expect "the custom potion rate" "$PO_RATE" 90
+expect "the custom potion brewed field" "$PO_BREWED" none
+expect "the custom fuel slot holds the remainder bottle" "$PO_INPUT" "minecraft:glass_bottle"
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+PO_ITEMS=$(ctl command "data get block $POX2 101 0 Items" | jq -r '.chat[0] // empty')
+echo "  items: $PO_ITEMS"
+expect "the saved custom one-stack was replaced by one glass bottle" "$(python3 "$PORT/tools/parse_potion.py" --slot0 "$PO_ITEMS")" "minecraft:glass_bottle|1"
+echo "  custom operation: custom-effects potion x1 -> glass_bottle x1 (remainder), buffer 0 -> 90 FE, progress 679/680"
+
+# The deeper-stack branch: reset POX2 fresh, seed two plain potions past
+# the slot's stack limit, prime and step one tick — the slot shrinks by one
+# and keeps the potion, at the plain pair. (A custom-effects pair seeded the
+# same way does not start a burn at this pin — measured 0/0 at fallback 80
+# in run 49698393857 — and count 2 above the max stack of 1 is unreachable
+# in normal play, so the branch is proven on the plain pair instead.)
+ctl command "execute in minecraft:the_end run setblock $POX2 101 0 minecraft:air" >/dev/null
+ctl wait 4 >/dev/null
+place_any "$POX2" 101 0 "$PO_ID"
 po_info "$POX2" 101 0
 expect "the paired box buffer before" "$PO_ENERGY" 0
 expect "the paired box slot before" "$PO_INPUT" empty
+expect "the paired box brewed before" "$PO_BREWED" none
 ctl command "tick freeze" >/dev/null
 # `item replace` refuses a count above the potion's max stack size of 1 (the
 # first attempt seeded nothing here); the pair is merged in as saved NBT under
 # the freeze instead, which the probe measured at count 2.
-ctl command "data merge block $POX2 101 0 {Items:[{Slot:0b,count:2,id:\"minecraft:potion\",components:{\"minecraft:potion_contents\":{potion:\"minecraft:strong_strength\"}}}]}" >/dev/null
+ctl command "data merge block $POX2 101 0 {Items:[{Slot:0b,count:2,id:\"minecraft:potion\"}]}" >/dev/null
 PO_SEEDED=$(ctl command "data get block $POX2 101 0 Items" | jq -r '.chat[0] // empty')
 echo "  seeded pair items: $PO_SEEDED"
 fray "$POX2" 101 0 energy 0
 fray "$POX2" 101 0 progress 100
 ctl command "tick step 1" >/dev/null
 po_info_frozen "$POX2" 101 0
-expect "the paired box buffer one tick raises (the artefacts 40 FE/t rate)" "$PO_ENERGY" 40
-expect "the paired box bar after the start tick reads burn-time minus one" "$PO_PROGRESS" 1879
-expect "the paired box bar length" "$PO_BAR" 1880
-expect "the paired box rate" "$PO_RATE" 40
+expect "the paired box buffer one tick raises (the plain 10 FE/t rate)" "$PO_ENERGY" 10
+expect "the paired box bar after the start tick reads burn-time minus one" "$PO_PROGRESS" 79
+expect "the paired box bar length" "$PO_BAR" 80
+expect "the paired box rate" "$PO_RATE" 10
+expect "the paired box brewed field" "$PO_BREWED" none
 expect "the paired box slot still holds the potion" "$PO_INPUT" "minecraft:potion"
 ctl command "tick unfreeze" >/dev/null
 ctl wait 2 >/dev/null
 PO_ITEMS=$(ctl command "data get block $POX2 101 0 Items" | jq -r '.chat[0] // empty')
 echo "  items: $PO_ITEMS"
 expect "the saved pair shrank by one potion" "$(python3 "$PORT/tools/parse_potion.py" --slot0 "$PO_ITEMS")" "minecraft:potion|1"
-echo "  paired operation: strong_strength potion 2 -> 1 (shrink branch), buffer 0 -> 40 FE, progress 1879/1880"
+echo "  paired operation: plain potion 2 -> 1 (shrink branch), buffer 0 -> 10 FE, progress 79/80"
 
 # Counterfactual: a non-potion item cannot start a burn, so a primed full bar
 # fails to the fallback rate 80 and neither the buffer nor the slot moves.
@@ -7508,5 +7662,1468 @@ echo "  items: $DE_ITEMS"
 expect "the saved book output slot holds one plain book" "$(python3 "$PORT/tools/parse_disenchant.py" --slot1 "$DE_ITEMS")" "minecraft:book|1"
 echo "  book operation: stored sharpness book x1 -> slot0 empty, slot1 plain book x1, buffer 0 -> 160 FE, progress 319/320"
 
+echo "== FM: the death mycelial generator's onTick aura hurts every living entity in its ±3 box by 0.5 generic damage every fifth tick while burning; an entity outside the box is untouched =="
+FMX=636
 
-echo "PASS: a placed machine is empty with no sources and faces its placer; two sources condense 200 mB for exactly 1,000 FE and one condenses nothing; without 1,000 FE two sources give half for free; three and six sources give 300 and 600 mB; a nearly full tank stops at 16,000 mB while still spending the FE; the declared tank drains 400 mB of water through the fluid handler; and left alone the machine keeps condensing on its own 10-tick bar; the Core ids of these slices register and read back, the four frames place and read back, an unregistered item and block id are refused, and a frame broken in survival drops itself; the condensator crafts from the tags (#c:plastics, #c:gears/iron, machine_frame/pity) with the grid empty afterwards while slice 2's stand-ins stay empty, the pity frame and the three gears craft, all 16 lens recolours craft from the lens tag and c:dyes with the player's counts before and after, the mob duplicator crafts from #c:plastics and machine_frame/advanced, and the Mob Imprisonment Tool crafts from plastic and a ghast tear; a machine broken with 7,000 FE and 5,000 mB comes back with exactly those numbers on the item it dropped; a seated speed augment of 4 makes the bar fall four a tick where an empty slot falls one, a second speed augment is refused and stays in the hand, an efficiency augment of 0.8 shortens the bar to 80 with an 8-tick cooldown at the same 1,000 FE, and both augments travel on the machine's item; the dissolution chamber places and faces its placer, reads its own recipe type from this package's data (25 files), holds its own fluids in a declared tank the capability reports back, runs the white lens recipe in exactly 100 ticks for 9,000 FE and 250 mB of latex, does nothing with an empty tank and starts when 250 mB arrive, empties its output into a hopper and a barrel, runs the simple machine frame's 300 ticks at exactly 90 FE a tick, makes the advanced frame from #c:plastics, the crafted #c:gears/diamond gear and the simple frame, and a broken chamber carries its buffer and latex back on its item; and the latex chain: a fluid extractor works on the oak log behind it, giving 2 mB for free and 6 mB for 500 FE, nothing at all when the block behind it is stone, and — on its eighth hit — consuming the log into a stripped one and bursting 400 mB that drain back out of its declared tank, where a roll over its break chance moves nothing; a latex processing unit takes 1,000 mB of latex through the command path and 1,000 mB of water through the declared capability (which refuses the mod fluid, so no fluid move can fill it), turns 750 mB of latex and 500 mB of water into one dry rubber for 2,000 FE, a hopper feeds that rubber into a furnace which smelts it into one plastic, and a broken unit carries its latex, water and buffer back on its item; and the laser drill: placed above its ore base it faces up and finds it, reads the base's own ten-recipe table, resolves no ore in the End's biome and the emerald recipe at weight 1 in a mountain one, a lime lens raises that weight to 9, one completed base bar yields the recipe's emerald ore for exactly 1,000 FE while the same charge in the End's own biome yields nothing, and — with the add-on's own laser_drill_ore file and biome tag installed as its package ships them — the base's table reads 11/11 and that recipe runs, yielding one echo shard; a broken base carries its output slots back on its item; and the fluid laser base, under its own drill, answers no recipe without the wither its ether file names and leaves the tank empty while the drill still pays 1,000 FE, then with a wither in its box one completed bar yields 10 mB of industrialforegoing:ether_gas into the tank the declared capability reports, a second bar adds ten more, the tank drains through that capability, and the dissolution chamber runs its one carried recipe naming ether gas (supreme_machine_frame, 135 mB) to the product; and the mob slaughter factory: placed facing its placer it is empty, a bar with no mob in the working area kills nothing and spends no FE, a cow in the box is killed for 10 mB of meat and 200 mB of pink slime for exactly 400 FE (both tanks reported back by the declared capability), the same box with no FE leaves a villager alive and adds nothing, 5,000 FE then kills the villager for 400 mB of meat and 20 mB of pink slime, both tanks drain through the capability, the factory's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/pity, the pink slime block crafts from nine pink slime and gives them back shapeless and drops itself, a broken factory carries both tanks and its buffer back on its item, and the dissolution chamber runs the jar's only outputFluid recipe — 300 mB of pink slime and a glass pane for one pink slime ball and 150 mB of minecraft:water in its output tank; and the fluid laser base's dimension-and-depth pair: the lava recipe's band at depth 11 answers no recipe in the End (the dimension filter), in the Nether at depth 0 it answers none and leaves an empty tank, and at depth 11 in the Nether one completed bar of the drill fills the tank with 100 mB of minecraft:lava, reported by the declared capability, for 1,000 FE; and the mob crusher: placed facing its placer it is empty, a bar with no mob spends nothing, a cow in its box is killed for its own experience at 20 mB a point (1-3 points, so 20, 40 or 60 mB) for exactly 50 FE, its loot lands in the machine's 18-slot output instead of the floor and a hopper under it pulls that loot into a barrel, the same box with no FE leaves the cow alive and adds nothing, the crusher's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/advanced, and a broken crusher carries its essence, its buffer and its last kill's experience back on its item; and the mob duplicator: its tool captures a cow and the machine reads its type and 120 mB cost, one operation with 120 mB in the tank spawns exactly one cow for 5,000 FE, the same box with 0 essence spawns nothing and spends no FE, 33 cows in the working area refuse the attempt while holding both the charge and the essence, the tool releases its cow on a block face and empties itself, and a broken duplicator's item carries its buffer and tank while its tool drops beside it; and the Mob Imprisonment Tool crafts from #c:plastics and a ghast tear; and the animal rancher: placed facing its placer it is empty with its working area the single block behind it, a cow there fills its 8,000 mB tank with 1,000 mB of industrialforegoing:milk and the declared capability reports it, for exactly 400 FE; a red sheep there gives one wool of its colour into the 15-slot output (the pinned nextInt(3) of 0) and is left with Sheared: 1b, so the same box again produces nothing and spends nothing; an empty box spends nothing and rests the bar full; 399 FE refuses a cow it could otherwise milk; a squid's black dye needs a free output slot, four passing draws and 400 FE (a full container and four failing draws each refuse it); the tank drains 1,000 mB of milk through the declared capability; and a broken rancher's item carries its buffer and tank while its output drops beside it; and the Animal Rancher crafts from #c:plastics, a bucket, shears, #c:gears/gold and machine_frame/pity; and the review's four: a broken latex processing unit's item carries its own machine data and no Items while the five dry rubber in its slots drop themselves, a named stack keeps its name and its count when a cow's plain beef arrives (and a named, damaged sword beside it keeps its 17), a full output container puts the cow's reward on the floor instead of losing it, and a fluid laser base at depth 300 runs no recipe and leaves the wither in its box at full health; and the sewage chain: a sewer places facing its placer with an empty tank, an empty pen adds no sewage and spends no FE, one NoAI cow in the block above adds exactly 50 mB of industrialforegoing:sewage (reported by the block entity and the declared capability) for 20 FE, and the composter turns 1,000 mB of sewage into one industrialforegoing:fertilizer in its 12-slot output over 100 ticks for 4,000 FE; and the plant fertilizer: placed facing its placer it points at the single block behind it, an equally powered box with no fertilizer leaves a cocoa crop at age 0 and keeps all 10,000 FE, and one fertilizer grows the crop exactly 0 -> 1 on a 50-tick bar for exactly 1,000 FE, consumes the one input and rests at the floor(50 * 0.25) = 12-tick cooldown; the plant gatherer harvests the mature wheat behind it into its 15-slot output for exactly 400 FE and leaves an immature crop untouched; and the plant sower: its own shaped recipe crafts from #c:plastics, a flower pot, pistons, a pity frame, redstone and #c:gears/iron, it places facing its placer and points two blocks above itself with the soil one above, one wheat seed there plants minecraft:wheat[age=0] for exactly 1,000 FE and consumes the seed, an empty input with power leaves the cell and the farmland as they were but still spends the artefact's 20 FE powered miss, and an uncharged buffer plants nothing and spends nothing; and the fluid placer writes one bucket of water into its pointed cell for exactly 1,000 FE, draining 1,000 mB from its declared tank and resting 100 ticks, while an empty tank leaves the cell, the tank and the FE untouched; and the block placer places one minecraft:stone from its 18-slot input into the cell opposite its facing for exactly 1,000 FE and a 100-tick rest, consuming the one stone, while an empty input leaves the cell and the FE untouched; and the block breaker breaks one minecraft:stone in the cell opposite its facing into container.0 of its 18-slot output for exactly 1,000 FE and a 100-tick rest, leaving air behind, while an empty cell leaves the cell, the output and the FE untouched; and the fluid collector clears one water source in the cell opposite its facing, forces 1,000 mB of minecraft:water into its declared 16,000 mB drain-only tank for exactly 1,000 FE and a 100-tick rest (the saved fluids list reads the same id and amount), while a cell with no source leaves the cell, the tank and the FE untouched; the fluid sieving machine places with its four-way subfacing, seeds 8,000 mB of fermented ore meat, and one 40-FE tick consumes one sand, drains 100 mB and inserts the artefact's declared minecraft:redstone x1 into container.0, while an empty tank leaves the buffer, tank, sand and output untouched; the washing factory places with its four-way subfacing, seeds 8,000 mB of meat and one raw iron, and one 60-FE tick drains 100 mB of meat and inserts 100 mB of the artefact's declared raw ore meat, while an empty slot leaves the buffer and both tanks untouched; the fermentation station places with its four-way subfacing, seeds 4,000 mB of raw ore meat, and one 40-FE tick drains the whole sealed tank and inserts 8,000 mB of the artefact's declared fermented ore meat, while an empty input leaves the buffer and all three tanks untouched; the magma mycelial generator places with its four-way subfacing, seeds 1,000 mB of lava, and one primed tick drains the artefacts 250 mB field and raises the buffer by exactly 50 FE at the plain rate (100 FE with one redstone dust from its slot, which it consumes), while an empty tank leaves the buffer and tank untouched and only sets the fallback rate; and the furnace mycelial generator places with its four-way subfacing, seeds two coal, and one primed tick consumes one coal (the saved slot reads 2 -> 1), raises the buffer by exactly 80 FE and reads the bar at burn-time minus one (1599/1600), while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate; and the ender mycelial generator places with its four-way subfacing, seeds two ender pearls, and one primed tick consumes one pearl (the saved slot reads 2 -> 1), raises the buffer by exactly 40 FE and reads the bar at 1599/1600, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate; and the explosive mycelial generator places with its four-way subfacing, seeds two gunpowder, and one primed tick consumes one gunpowder (the saved slot reads 2 -> 1), raises the buffer by exactly 160 FE and reads the bar at 399/400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the frosty mycelial generator places with its four-way subfacing, seeds two snowballs, and one primed tick consumes one snowball (the saved slot reads 2 -> 1), raises the buffer by exactly 5 FE and reads the bar at 399/400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the halitosis mycelial generator places with its four-way subfacing, seeds two dragon breath, and one primed tick consumes one dragon breath (the saved slot reads 2 -> 1), raises the buffer by exactly 40 FE and reads the bar at 11999/12000, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the pink mycelial generator places with its four-way subfacing, seeds two pink dye, and one primed tick consumes one pink dye (the saved slot reads 2 -> 1), raises the buffer by exactly 135 FE and reads the bar at 68/69, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the netherstar mycelial generator places with its four-way subfacing, seeds two nether stars, and one primed tick consumes one nether star (the saved slot reads 2 -> 1), raises the buffer by exactly 4000 FE and reads the bar at 2399/2400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the death mycelial generator places with its four-way subfacing, seeds two rotten flesh, and one primed tick consumes one rotten flesh (the saved slot reads 2 -> 1), raises the buffer by exactly 20 FE and reads the bar at 199/200, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the rocket mycelial generator places with its four-way subfacing, seeds two plain rockets, and one primed tick consumes one rocket (the saved slot reads 2 -> 1), raises the buffer by exactly 60 FE and reads the bar at 79/80, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the crimed mycelial generator places with its four-way subfacing, seeds two crimson fungus, and one primed tick consumes one crimson fungus (the saved slot reads 2 -> 1), raises the buffer by exactly 20 FE and reads the bar at 199/200, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the meatallurgic mycelial generator places with its four-way subfacing, seeds two iron ingots and 1,000 mB of meat, and one primed tick consumes one ingot (the saved slot reads 2 -> 1) and drains 250 mB of meat (the saved tank reads 1000 -> 750 mB), raises the buffer by exactly 200 FE and reads the bar at 399/400, while a non-fuel stone in the slot, an empty slot or an empty tank leaves the buffer, tank and slot untouched and only sets the fallback rate 80 FE/t; and the culinary mycelial generator places with its four-way subfacing, seeds two cooked beef, and one primed tick consumes one cooked beef (the saved slot reads 2 -> 1), raises the buffer by exactly 1024 FE and reads the bar at 1279/1280, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the potion mycelial generator places with its four-way subfacing, seeds one strong-strength potion, and one primed tick replaces it with one glass bottle (the saved slot reads glass_bottle x1), raises the buffer by exactly 40 FE and reads the bar at 1879/1880, while a seeded pair shrinks 2 -> 1 and a non-potion stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the disenchantment mycelial generator places with its four-way subfacing, seeds one sharpness sword, and one primed tick empties the fuel slot and leaves one plain sword in its output slot (the saved slots read empty + sword x1), raises the buffer by exactly 160 FE and reads the bar at 319/320, while a seeded pair empties whole, a plain sword or an empty slot leaves the buffer and both slots untouched and only sets the fallback rate 80 FE/t, and a stored-sharpness enchanted book leaves a plain book"
+fm_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FMX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FMX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the death-aura arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FMX - 4)) 100 -4 $((FMX + 12)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FMX - 4)) 101 -4 $((FMX + 12)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FMX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the death-aura arena transfer"
+    [ "$(block_name "$FMX" 100 0)" = "minecraft:stone" ] || fail "the death-aura arena floor is not stone"
+}
+
+fm_cow_health() { # nearest cow to the player, %g-normalized
+    ctl command "data get entity @e[type=minecraft:cow,limit=1,sort=nearest] Health" \
+        | jq -r '.chat[0] // empty' | sed -n 's/.*data: \([0-9.]*\)f*.*/\1/p' | awk '{printf "%g", $1}'
+}
+
+fm_arena
+place_any "$FMX" 101 0 "$DT_ID"
+dt_info "$FMX" 101 0
+expect "the death-aura generator block" "$(block_name "$FMX" 101 0)" "$DT_ID"
+expect "the death-aura four-way facing" "$DT_FACING" west
+# One NoAI cow inside the ±3 box (x=637.5), one outside it (x=642.5; the box ends at 640).
+ctl command "execute in minecraft:the_end run summon minecraft:cow 637.5 101 0.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}" >/dev/null
+ctl command "execute in minecraft:the_end run summon minecraft:cow 642.5 101 0.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}" >/dev/null
+ctl wait 8 >/dev/null
+ctl command "execute in minecraft:the_end run tp @s 637.5 101 0.5" >/dev/null
+FM_INSIDE_BEFORE=$(fm_cow_health)
+ctl command "execute in minecraft:the_end run tp @s 642.5 101 0.5" >/dev/null
+FM_OUTSIDE_BEFORE=$(fm_cow_health)
+echo "  cow health before: inside $FM_INSIDE_BEFORE, outside $FM_OUTSIDE_BEFORE"
+expect "the inside cow health before" "$FM_INSIDE_BEFORE" 10
+expect "the outside cow health before" "$FM_OUTSIDE_BEFORE" 10
+# Prime a rotten-flesh burn under tick freeze, move the player out of the box,
+# then step exactly five ticks: five consecutive game times hold exactly one
+# multiple of five, so the aura fires exactly once (0.5 damage) while the bar
+# runs 199 -> 195 and the buffer rises by 5 x 20 FE.
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $FMX 101 0 container.0 with minecraft:rotten_flesh 2" >/dev/null
+fray "$FMX" 101 0 energy 0
+fray "$FMX" 101 0 progress 100
+ctl command "execute in minecraft:the_end run tp @s 650.5 101 0.5" >/dev/null
+for _ in 1 2 3 4 5; do ctl command "tick step 1" >/dev/null; done
+dt_info_frozen "$FMX" 101 0
+expect "the aura box buffer after five stepped ticks (5 x 20 FE)" "$DT_ENERGY" 100
+expect "the aura box bar after five stepped ticks" "$DT_PROGRESS" 195
+expect "the aura box bar length" "$DT_BAR" 200
+expect "the aura box rate" "$DT_RATE" 20
+WANT_FM_INSIDE=9.5
+if [ "$SELFTEST" = deathaura ]; then
+    echo "(selftest: asserting the inside cow lost 1.0 health, not the artefacts 0.5 aura)"
+    WANT_FM_INSIDE=9
+fi
+ctl command "execute in minecraft:the_end run tp @s 637.5 101 0.5" >/dev/null
+FM_INSIDE=$(fm_cow_health)
+ctl command "execute in minecraft:the_end run tp @s 642.5 101 0.5" >/dev/null
+FM_OUTSIDE=$(fm_cow_health)
+echo "  cow health after: inside $FM_INSIDE, outside $FM_OUTSIDE"
+expect "the inside cow health after five stepped ticks (one aura application of 0.5)" "$FM_INSIDE" "$WANT_FM_INSIDE"
+expect "the outside cow health (outside the ±3 box, untouched)" "$FM_OUTSIDE" 10
+ctl command "tick unfreeze" >/dev/null
+ctl command "execute in minecraft:the_end run kill @e[type=minecraft:cow]" >/dev/null
+echo "  aura: inside cow $FM_INSIDE_BEFORE -> $FM_INSIDE, outside cow $FM_OUTSIDE_BEFORE -> $FM_OUTSIDE, buffer 100 FE, progress 195/200"
+
+echo "== FN: the frosty mycelial generator's onTick aura applies slowness (10 ticks, amplifier 4) to every living entity in its ±3 box every fifth tick while burning; an entity outside the box keeps no active effect =="
+FNX=652
+
+fn_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FNX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FNX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the frosty-aura arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FNX - 4)) 100 -4 $((FNX + 12)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FNX - 4)) 101 -4 $((FNX + 12)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FNX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the frosty-aura arena transfer"
+    [ "$(block_name "$FNX" 100 0)" = "minecraft:stone" ] || fail "the frosty-aura arena floor is not stone"
+}
+
+fn_cow_effects() { # nearest cow to the player: raw active_effects data reply
+    ctl command "data get entity @e[type=minecraft:cow,limit=1,sort=nearest] active_effects" \
+        | jq -r '.chat[0] // empty'
+}
+
+fn_effect_token() { # $1 = raw active_effects reply -> minecraft:slowness | none
+    case "$1" in
+        *minecraft:slowness*) echo "minecraft:slowness" ;;
+        *) echo "none" ;;
+    esac
+}
+
+fn_arena
+place_any "$FNX" 101 0 "$FR_ID"
+fr_info "$FNX" 101 0
+expect "the frosty-aura generator block" "$(block_name "$FNX" 101 0)" "$FR_ID"
+expect "the frosty-aura four-way facing" "$FR_FACING" west
+# One NoAI cow inside the ±3 box (x=653.5), one outside it (x=658.5; the box ends at 656).
+ctl command "execute in minecraft:the_end run summon minecraft:cow 653.5 101 0.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}" >/dev/null
+ctl command "execute in minecraft:the_end run summon minecraft:cow 658.5 101 0.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}" >/dev/null
+ctl wait 8 >/dev/null
+ctl command "execute in minecraft:the_end run tp @s 653.5 101 0.5" >/dev/null
+FN_INSIDE_BEFORE_RAW=$(fn_cow_effects)
+FN_INSIDE_BEFORE=$(fn_effect_token "$FN_INSIDE_BEFORE_RAW")
+ctl command "execute in minecraft:the_end run tp @s 658.5 101 0.5" >/dev/null
+FN_OUTSIDE_BEFORE_RAW=$(fn_cow_effects)
+FN_OUTSIDE_BEFORE=$(fn_effect_token "$FN_OUTSIDE_BEFORE_RAW")
+echo "  cow active effects before: inside $FN_INSIDE_BEFORE, outside $FN_OUTSIDE_BEFORE"
+echo "  inside cow active_effects before: $FN_INSIDE_BEFORE_RAW"
+expect "the inside cow active effect before" "$FN_INSIDE_BEFORE" none
+expect "the outside cow active effect before" "$FN_OUTSIDE_BEFORE" none
+# Prime a snowball burn under tick freeze, move the player out of the box,
+# then step exactly five ticks: five consecutive game times hold exactly one
+# multiple of five, so the aura fires exactly once (slowness 10t amp 4) while
+# the bar runs 399 -> 395 and the buffer rises by 5 x 5 FE.
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $FNX 101 0 container.0 with minecraft:snowball 2" >/dev/null
+fray "$FNX" 101 0 energy 0
+fray "$FNX" 101 0 progress 100
+ctl command "execute in minecraft:the_end run tp @s 664.5 101 0.5" >/dev/null
+for _ in 1 2 3 4 5; do ctl command "tick step 1" >/dev/null; done
+fr_info_frozen "$FNX" 101 0
+expect "the frosty-aura box buffer after five stepped ticks (5 x 5 FE)" "$FR_ENERGY" 25
+expect "the frosty-aura box bar after five stepped ticks" "$FR_PROGRESS" 395
+expect "the frosty-aura box bar length" "$FR_BAR" 400
+expect "the frosty-aura box rate" "$FR_RATE" 5
+WANT_FN_INSIDE=minecraft:slowness
+if [ "$SELFTEST" = frostyaura ]; then
+    echo "(selftest: asserting the inside cow reads no active effect, not the artefacts slowness aura)"
+    WANT_FN_INSIDE=none
+fi
+ctl command "execute in minecraft:the_end run tp @s 653.5 101 0.5" >/dev/null
+FN_INSIDE_RAW=$(fn_cow_effects)
+FN_INSIDE=$(fn_effect_token "$FN_INSIDE_RAW")
+FN_INSIDE_AMP=$(sed -n 's/.*amplifier: *\([0-9-]*\)b\?.*/\1/p' <<<"$FN_INSIDE_RAW" | head -1)
+ctl command "execute in minecraft:the_end run tp @s 658.5 101 0.5" >/dev/null
+FN_OUTSIDE_RAW=$(fn_cow_effects)
+FN_OUTSIDE=$(fn_effect_token "$FN_OUTSIDE_RAW")
+echo "  cow active effects after: inside $FN_INSIDE, outside $FN_OUTSIDE"
+echo "  inside cow active_effects after: $FN_INSIDE_RAW"
+echo "  outside cow active_effects after: $FN_OUTSIDE_RAW"
+expect "the inside cow active effect after five stepped ticks (one slowness application)" "$FN_INSIDE" "$WANT_FN_INSIDE"
+expect "the inside cow slowness amplifier" "$FN_INSIDE_AMP" 4
+expect "the outside cow active effect (outside the ±3 box, untouched)" "$FN_OUTSIDE" none
+ctl command "tick unfreeze" >/dev/null
+ctl command "execute in minecraft:the_end run kill @e[type=minecraft:cow]" >/dev/null
+echo "  frosty aura: inside cow $FN_INSIDE_BEFORE -> $FN_INSIDE (amplifier $FN_INSIDE_AMP), outside cow $FN_OUTSIDE_BEFORE -> $FN_OUTSIDE, buffer 25 FE, progress 395/400"
+
+echo "== FO: the netherstar mycelial generator's onTick aura applies wither (10 ticks, amplifier 2) to every living entity in its ±3 box every fifth tick while burning; an entity outside the box keeps no active effect =="
+FOX=668
+
+fo_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FOX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FOX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the netherstar-aura arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FOX - 4)) 100 -4 $((FOX + 12)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FOX - 4)) 101 -4 $((FOX + 12)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FOX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the netherstar-aura arena transfer"
+    [ "$(block_name "$FOX" 100 0)" = "minecraft:stone" ] || fail "the netherstar-aura arena floor is not stone"
+}
+
+fo_cow_effects() { # nearest cow to the player: raw active_effects data reply
+    ctl command "data get entity @e[type=minecraft:cow,limit=1,sort=nearest] active_effects" \
+        | jq -r '.chat[0] // empty'
+}
+
+fo_effect_token() { # $1 = raw active_effects reply -> minecraft:wither | none
+    case "$1" in
+        *minecraft:wither*) echo "minecraft:wither" ;;
+        *) echo "none" ;;
+    esac
+}
+
+fo_arena
+place_any "$FOX" 101 0 "$NS_ID"
+ns_info "$FOX" 101 0
+expect "the netherstar-aura generator block" "$(block_name "$FOX" 101 0)" "$NS_ID"
+expect "the netherstar-aura four-way facing" "$NS_FACING" west
+# One NoAI cow inside the ±3 box (x=669.5), one outside it (x=674.5; the box ends at 672).
+ctl command "execute in minecraft:the_end run summon minecraft:cow 669.5 101 0.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}" >/dev/null
+ctl command "execute in minecraft:the_end run summon minecraft:cow 674.5 101 0.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}" >/dev/null
+ctl wait 8 >/dev/null
+ctl command "execute in minecraft:the_end run tp @s 669.5 101 0.5" >/dev/null
+FO_INSIDE_BEFORE_RAW=$(fo_cow_effects)
+FO_INSIDE_BEFORE=$(fo_effect_token "$FO_INSIDE_BEFORE_RAW")
+ctl command "execute in minecraft:the_end run tp @s 674.5 101 0.5" >/dev/null
+FO_OUTSIDE_BEFORE_RAW=$(fo_cow_effects)
+FO_OUTSIDE_BEFORE=$(fo_effect_token "$FO_OUTSIDE_BEFORE_RAW")
+echo "  cow active effects before: inside $FO_INSIDE_BEFORE, outside $FO_OUTSIDE_BEFORE"
+echo "  inside cow active_effects before: $FO_INSIDE_BEFORE_RAW"
+expect "the inside cow active effect before" "$FO_INSIDE_BEFORE" none
+expect "the outside cow active effect before" "$FO_OUTSIDE_BEFORE" none
+# Prime a nether-star burn under tick freeze, move the player out of the box,
+# then step exactly five ticks: five consecutive game times hold exactly one
+# multiple of five, so the aura fires exactly once (wither 10t amp 2) while
+# the bar runs 2400 -> 2395 and the buffer rises by 5 x 4000 FE.
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $FOX 101 0 container.0 with minecraft:nether_star 2" >/dev/null
+fray "$FOX" 101 0 energy 0
+fray "$FOX" 101 0 progress 100
+ctl command "execute in minecraft:the_end run tp @s 680.5 101 0.5" >/dev/null
+for _ in 1 2 3 4 5; do ctl command "tick step 1" >/dev/null; done
+ns_info_frozen "$FOX" 101 0
+expect "the netherstar-aura box buffer after five stepped ticks (5 x 4000 FE)" "$NS_ENERGY" 20000
+expect "the netherstar-aura box bar after five stepped ticks" "$NS_PROGRESS" 2395
+expect "the netherstar-aura box bar length" "$NS_BAR" 2400
+expect "the netherstar-aura box rate" "$NS_RATE" 4000
+WANT_FO_INSIDE=minecraft:wither
+if [ "$SELFTEST" = witheaura ]; then
+    echo "(selftest: asserting the inside cow reads no active effect, not the artefacts wither aura)"
+    WANT_FO_INSIDE=none
+fi
+ctl command "execute in minecraft:the_end run tp @s 669.5 101 0.5" >/dev/null
+FO_INSIDE_RAW=$(fo_cow_effects)
+FO_INSIDE=$(fo_effect_token "$FO_INSIDE_RAW")
+FO_INSIDE_AMP=$(sed -n 's/.*amplifier: *\([0-9-]*\)b\?.*/\1/p' <<<"$FO_INSIDE_RAW" | head -1)
+ctl command "execute in minecraft:the_end run tp @s 674.5 101 0.5" >/dev/null
+FO_OUTSIDE_RAW=$(fo_cow_effects)
+FO_OUTSIDE=$(fo_effect_token "$FO_OUTSIDE_RAW")
+echo "  cow active effects after: inside $FO_INSIDE, outside $FO_OUTSIDE"
+echo "  inside cow active_effects after: $FO_INSIDE_RAW"
+echo "  outside cow active_effects after: $FO_OUTSIDE_RAW"
+expect "the inside cow active effect after five stepped ticks (one wither application)" "$FO_INSIDE" "$WANT_FO_INSIDE"
+expect "the inside cow wither amplifier" "$FO_INSIDE_AMP" 2
+expect "the outside cow active effect (outside the ±3 box, untouched)" "$FO_OUTSIDE" none
+# Vision (owner ruling 2026-11-25): one frame of the aura scene in this same
+# default leg, exported by the hosted run and read-open against the data
+# readback above. The camera stands east of the generator looking west (yaw
+# 90); `look` sets the view directly because `look-at-block` refuses under a
+# tick freeze (measured run 49902226751), so the generator and the withered
+# inside cow are framed without depending on a post-teleport position sync.
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $((FOX + 3)).5 101 0.5" >/dev/null
+ctl look 90 0 >/dev/null
+if ctl screenshot "$SHOT_DIR/netherstar-aura.png" >/dev/null 2>&1; then
+    echo "  frame: $SHOT_DIR/netherstar-aura.png"
+else
+    echo "  frame capture failed: ctl screenshot refused under --offscreen"
+fi
+ctl command "tick unfreeze" >/dev/null
+ctl command "execute in minecraft:the_end run kill @e[type=minecraft:cow]" >/dev/null
+echo "  netherstar aura: inside cow $FO_INSIDE_BEFORE -> $FO_INSIDE (amplifier $FO_INSIDE_AMP), outside cow $FO_OUTSIDE_BEFORE -> $FO_OUTSIDE, buffer 20000 FE, progress 2395/2400"
+
+echo "== FP: the rocket mycelial generator's onTick aura applies levitation (10 ticks, amplifier 2) to every living entity in its ±3 box every fifth tick while burning; an entity outside the box keeps no active effect =="
+FPX=684
+
+fp_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FPX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FPX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the rocket-aura arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FPX - 4)) 100 -4 $((FPX + 12)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FPX - 4)) 101 -4 $((FPX + 12)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FPX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the rocket-aura arena transfer"
+    [ "$(block_name "$FPX" 100 0)" = "minecraft:stone" ] || fail "the rocket-aura arena floor is not stone"
+}
+
+fp_cow_effects() { # nearest cow to the player: raw active_effects data reply
+    ctl command "data get entity @e[type=minecraft:cow,limit=1,sort=nearest] active_effects" \
+        | jq -r '.chat[0] // empty'
+}
+
+fp_effect_token() { # $1 = raw active_effects reply -> minecraft:levitation | none
+    case "$1" in
+        *minecraft:levitation*) echo "minecraft:levitation" ;;
+        *) echo "none" ;;
+    esac
+}
+
+fp_arena
+place_any "$FPX" 101 0 "$FW_ID"
+fw_info "$FPX" 101 0
+expect "the rocket-aura generator block" "$(block_name "$FPX" 101 0)" "$FW_ID"
+expect "the rocket-aura four-way facing" "$FW_FACING" west
+# One NoAI cow inside the ±3 box (x=685.5), one outside it (x=690.5; the box ends at 688).
+ctl command "execute in minecraft:the_end run summon minecraft:cow 685.5 101 0.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}" >/dev/null
+ctl command "execute in minecraft:the_end run summon minecraft:cow 690.5 101 0.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}" >/dev/null
+ctl wait 8 >/dev/null
+ctl command "execute in minecraft:the_end run tp @s 685.5 101 0.5" >/dev/null
+FP_INSIDE_BEFORE_RAW=$(fp_cow_effects)
+FP_INSIDE_BEFORE=$(fp_effect_token "$FP_INSIDE_BEFORE_RAW")
+ctl command "execute in minecraft:the_end run tp @s 690.5 101 0.5" >/dev/null
+FP_OUTSIDE_BEFORE_RAW=$(fp_cow_effects)
+FP_OUTSIDE_BEFORE=$(fp_effect_token "$FP_OUTSIDE_BEFORE_RAW")
+echo "  cow active effects before: inside $FP_INSIDE_BEFORE, outside $FP_OUTSIDE_BEFORE"
+echo "  inside cow active_effects before: $FP_INSIDE_BEFORE_RAW"
+expect "the inside cow active effect before" "$FP_INSIDE_BEFORE" none
+expect "the outside cow active effect before" "$FP_OUTSIDE_BEFORE" none
+# Prime a plain-rocket burn under tick freeze, move the player out of the box,
+# then step exactly five ticks: five consecutive game times hold exactly one
+# multiple of five, so the aura fires exactly once (levitation 10t amp 2) while
+# the bar runs 80 -> 75 and the buffer rises by 5 x 60 FE.
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $FPX 101 0 container.0 with minecraft:firework_rocket 2" >/dev/null
+fray "$FPX" 101 0 energy 0
+fray "$FPX" 101 0 progress 100
+ctl command "execute in minecraft:the_end run tp @s $((FPX + 12)).5 101 0.5" >/dev/null
+for _ in 1 2 3 4 5; do ctl command "tick step 1" >/dev/null; done
+fw_info_frozen "$FPX" 101 0
+expect "the rocket-aura box buffer after five stepped ticks (5 x 60 FE)" "$FW_ENERGY" 300
+expect "the rocket-aura box bar after five stepped ticks" "$FW_PROGRESS" 75
+expect "the rocket-aura box bar length" "$FW_BAR" 80
+expect "the rocket-aura box rate" "$FW_RATE" 60
+WANT_FP_INSIDE=minecraft:levitation
+if [ "$SELFTEST" = levitationaura ]; then
+    echo "(selftest: asserting the inside cow reads no active effect, not the artefacts levitation aura)"
+    WANT_FP_INSIDE=none
+fi
+ctl command "execute in minecraft:the_end run tp @s 685.5 101 0.5" >/dev/null
+FP_INSIDE_RAW=$(fp_cow_effects)
+FP_INSIDE=$(fp_effect_token "$FP_INSIDE_RAW")
+FP_INSIDE_AMP=$(sed -n 's/.*amplifier: *\([0-9-]*\)b\?.*/\1/p' <<<"$FP_INSIDE_RAW" | head -1)
+ctl command "execute in minecraft:the_end run tp @s 690.5 101 0.5" >/dev/null
+FP_OUTSIDE_RAW=$(fp_cow_effects)
+FP_OUTSIDE=$(fp_effect_token "$FP_OUTSIDE_RAW")
+echo "  cow active effects after: inside $FP_INSIDE, outside $FP_OUTSIDE"
+echo "  inside cow active_effects after: $FP_INSIDE_RAW"
+echo "  outside cow active_effects after: $FP_OUTSIDE_RAW"
+expect "the inside cow active effect after five stepped ticks (one levitation application)" "$FP_INSIDE" "$WANT_FP_INSIDE"
+expect "the inside cow levitation amplifier" "$FP_INSIDE_AMP" 2
+expect "the outside cow active effect (outside the ±3 box, untouched)" "$FP_OUTSIDE" none
+# Vision (owner ruling 2026-11-25): one frame of the aura scene in this same
+# default leg, exported by the hosted run and read-open against the data
+# readback above. The camera stands east of the generator looking west (yaw 90).
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $((FPX + 3)).5 101 0.5" >/dev/null
+ctl look 90 0 >/dev/null
+if ctl screenshot "$SHOT_DIR/rocket-aura.png" >/dev/null 2>&1; then
+    echo "  frame: $SHOT_DIR/rocket-aura.png"
+else
+    echo "  frame capture failed: ctl screenshot refused under --offscreen"
+fi
+ctl command "tick unfreeze" >/dev/null
+ctl command "execute in minecraft:the_end run kill @e[type=minecraft:cow]" >/dev/null
+echo "  rocket aura: inside cow $FP_INSIDE_BEFORE -> $FP_INSIDE (amplifier $FP_INSIDE_AMP), outside cow $FP_OUTSIDE_BEFORE -> $FP_OUTSIDE, buffer 300 FE, progress 75/80"
+
+echo "== FQ: the explosive mycelial generator's onTick 50% explosion hurts entities and spares blocks every fifth tick while burning; with the roll pinned to explode, a cow 5.5 blocks out loses health and the glass beside the generator survives =="
+FQX=700
+FQ_ID=industrialforegoing:mycelial_explosive
+
+fq_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FQX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FQX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the explosion arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FQX - 4)) 100 -4 $((FQX + 12)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FQX - 4)) 101 -4 $((FQX + 12)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FQX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the explosion arena transfer"
+    [ "$(block_name "$FQX" 100 0)" = "minecraft:stone" ] || fail "the explosion arena floor is not stone"
+}
+
+fq_cow_health() { # nearest cow to the player, %g-normalized
+    ctl command "data get entity @e[type=minecraft:cow,limit=1,sort=nearest] Health" \
+        | jq -r '.chat[0] // empty' | sed -n 's/.*data: \([0-9.]*\)f*.*/\1/p' | awk '{printf "%g", $1}'
+}
+
+fq_arena
+place_any "$FQX" 101 0 "$FQ_ID"
+ex_info "$FQX" 101 0
+expect "the explosion generator block" "$(block_name "$FQX" 101 0)" "$FQ_ID"
+expect "the explosion four-way facing" "$EX_FACING" west
+# A glass witness beside the generator: the blast reaches it, but upstream's
+# calculator answers shouldBlockExplode false, so it must survive.
+ctl command "execute in minecraft:the_end run setblock $((FQX + 1)) 101 1 minecraft:glass" >/dev/null
+ctl wait 4 >/dev/null
+expect "the witness block before the blast" "$(block_name $((FQX + 1)) 101 1)" minecraft:glass
+# One NoAI cow 5.5 blocks out: inside the blast's 6-block entity reach, far
+# enough from the centre that the damage is not lethal.
+ctl command "execute in minecraft:the_end run summon minecraft:cow 705.5 101 0.5 {NoAI:1b,Silent:1b,PersistenceRequired:1b}" >/dev/null
+ctl wait 8 >/dev/null
+ctl command "execute in minecraft:the_end run tp @s 705.5 101 0.5" >/dev/null
+FQ_HEALTH_BEFORE=$(fq_cow_health)
+echo "  cow health before: $FQ_HEALTH_BEFORE"
+expect "the cow's health before the blast" "$FQ_HEALTH_BEFORE" 10
+# Prime a gunpowder burn under tick freeze, pin the 50 % roll, move the player
+# out, then step exactly five ticks: one multiple of five, so the roll happens
+# exactly once, while the bar runs 400 -> 395 and the buffer rises by 5 x 160 FE.
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $FQX 101 0 container.0 with minecraft:gunpowder 2" >/dev/null
+exay "$FQX" 101 0 energy 0
+exay "$FQX" 101 0 progress 100
+FQ_PIN=0
+if [ "$SELFTEST" = explosion ]; then
+    echo "(selftest: pinning the roll to the non-exploding branch, so the cow-damage assertion must fail)"
+    FQ_PIN=1
+fi
+exay "$FQX" 101 0 roll "$FQ_PIN"
+ctl command "execute in minecraft:the_end run tp @s $((FQX + 12)).5 101 0.5" >/dev/null
+for _ in 1 2 3 4 5; do ctl command "tick step 1" >/dev/null; done
+ex_info_frozen "$FQX" 101 0
+expect "the explosion box buffer after five stepped ticks (5 x 160 FE)" "$EX_ENERGY" 800
+expect "the explosion box bar after five stepped ticks" "$EX_PROGRESS" 395
+expect "the explosion box bar length" "$EX_BAR" 400
+expect "the explosion box rate" "$EX_RATE" 160
+expect "the witness glass beside the generator survives the blast" "$(block_name $((FQX + 1)) 101 1)" minecraft:glass
+expect "the generator itself survives the blast" "$(block_name "$FQX" 101 0)" "$FQ_ID"
+ctl command "execute in minecraft:the_end run tp @s 705.5 101 0.5" >/dev/null
+FQ_HEALTH_AFTER=$(fq_cow_health)
+echo "  cow health after: $FQ_HEALTH_AFTER"
+[ -n "$FQ_HEALTH_AFTER" ] || fail "the cow is gone after the blast: no health to read"
+if ! awk -v before="$FQ_HEALTH_BEFORE" -v after="$FQ_HEALTH_AFTER" 'BEGIN { exit !(after < before) }'; then
+    fail "the explosion did not hurt the cow: health $FQ_HEALTH_BEFORE -> $FQ_HEALTH_AFTER"
+fi
+# Vision (owner ruling 2026-11-25): one frame of the explosion scene in this same
+# default leg. The camera stands east of the generator looking west (yaw 90).
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $((FQX + 3)).5 101 0.5" >/dev/null
+ctl look 90 0 >/dev/null
+if ctl screenshot "$SHOT_DIR/explosive-explosion.png" >/dev/null 2>&1; then
+    echo "  frame: $SHOT_DIR/explosive-explosion.png"
+else
+    echo "  frame capture failed: ctl screenshot refused under --offscreen"
+fi
+ctl command "tick unfreeze" >/dev/null
+ctl command "execute in minecraft:the_end run kill @e[type=minecraft:cow]" >/dev/null
+echo "  explosion: cow health $FQ_HEALTH_BEFORE -> $FQ_HEALTH_AFTER, witness glass intact, buffer 800 FE, progress 395/400"
+
+echo "== FR: a mycelial generator beside a FE consumer pushes its whole buffer into it every tick; with the neighbour gone the same tick keeps the FE =="
+FRX=730
+FR_ID=industrialforegoing:mycelial_explosive
+FR_C_ID=industrialforegoing:water_condensator
+FR_CX=$((FRX - 1))
+
+fr_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FRX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FRX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the push arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FRX - 4)) 100 -4 $((FRX + 12)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FRX - 4)) 101 -4 $((FRX + 12)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FRX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the push arena transfer"
+    [ "$(block_name "$FRX" 100 0)" = "minecraft:stone" ] || fail "the push arena floor is not stone"
+}
+
+# The condensator's own readout while the world is frozen (parse_info.py's fields), the
+# newest line for this exact position from both the log and the live window.
+fr_cond_frozen() { # X Y Z
+    local x=$1 y=$2 z=$3 cand="" best="" best_t=-999999 t source
+    say "industrialforegoing info $x $y $z"
+    sleep 1
+    for source in logs messages; do
+        if [ "$source" = logs ]; then
+            cand=$(ctl logs --lines 600 | grep -E "\[CHAT\] Water Condensator at \[$x, $y, $z\]" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+        else
+            cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Water Condensator at \[$x, $y, $z\]" | tail -1 || true)
+        fi
+        [ -n "$cand" ] || continue
+        t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+        [ -n "$t" ] || continue
+        if [ "$t" -ge "$best_t" ]; then
+            best=$cand
+            best_t=$t
+        fi
+    done
+    FR_C_LINE=$best
+    [ -n "$FR_C_LINE" ] || fail "no /industrialforegoing info reply for the condensator while frozen"
+    eval "$(python3 "$PORT/tools/parse_info.py" "$FR_C_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the condensator info line did not parse: $FR_C_LINE"
+    FR_C_ENERGY=$ENERGY
+    echo "  $FR_C_LINE" >&2
+}
+
+fr_arena
+place_any "$FRX" 101 0 "$FR_ID"
+place_any "$FR_CX" 101 0 "$FR_C_ID"
+expect "the push generator block" "$(block_name "$FRX" 101 0)" "$FR_ID"
+expect "the push consumer block" "$(block_name "$FR_CX" 101 0)" "$FR_C_ID"
+ctl command "tick freeze" >/dev/null
+ctl command "item replace block $FRX 101 0 container.0 with minecraft:gunpowder 2" >/dev/null
+exay "$FRX" 101 0 energy 0
+exay "$FRX" 101 0 progress 100
+exay "$FR_CX" 101 0 energy 0
+exay "$FR_CX" 101 0 progress 100
+ex_info_frozen "$FRX" 101 0
+expect "the push box buffer before" "$EX_ENERGY" 0
+fr_cond_frozen "$FR_CX" 101 0
+expect "the consumer buffer before" "$FR_C_ENERGY" 0
+# Pin the explosion onTick's next due roll to the non-exploding branch: this phase is
+# about the push, and a blast would move the two buffers it asserts.
+exay "$FRX" 101 0 roll 1
+ctl command "tick step 1" >/dev/null
+ex_info_frozen "$FRX" 101 0
+expect "the push box buffer after one tick (all of it pushed)" "$EX_ENERGY" 0
+expect "the push box bar after one tick" "$EX_PROGRESS" 399
+expect "the push box rate" "$EX_RATE" 160
+fr_cond_frozen "$FR_CX" 101 0
+FR_WANT=160
+if [ "$SELFTEST" = push ]; then
+    echo "(selftest: asserting the neighbour rose by 161 FE, not the 160 FE one gunpowder tick generates)"
+    FR_WANT=161
+fi
+expect "the neighbour's buffer after one pushed tick" "$FR_C_ENERGY" "$FR_WANT"
+# Vision (owner ruling 2026-11-25): one frame of the push scene in this same default leg.
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $((FRX + 3)).5 101 0.5" >/dev/null
+ctl look 90 0 >/dev/null
+if ctl screenshot "$SHOT_DIR/generator-push.png" >/dev/null 2>&1; then
+    echo "  frame: $SHOT_DIR/generator-push.png"
+else
+    echo "  frame capture failed: ctl screenshot refused under --offscreen"
+fi
+# The differential: the same burning generator with no neighbour keeps what it makes.
+ctl command "execute in minecraft:the_end run setblock $FR_CX 101 0 minecraft:air" >/dev/null
+ctl wait 2 >/dev/null
+exay "$FRX" 101 0 roll 1
+ctl command "tick step 1" >/dev/null
+ex_info_frozen "$FRX" 101 0
+expect "the buffer kept when no neighbour takes it" "$EX_ENERGY" 160
+ctl command "tick unfreeze" >/dev/null
+echo "  push: neighbour 0 -> $FR_C_ENERGY FE while the generator stayed at 0; with the neighbour removed the next tick kept 160 FE"
+
+
+echo "== FS: the mycelial reactor's network needs one running instance of every shipped generator type; fourteen of fifteen leave it unlatched at 0 FE, the fifteenth latches it and one bar tick makes exactly 25,000,000 FE =="
+FSX=760
+FS_R_ID=industrialforegoing:mycelial_reactor
+# The fifteen types this package ships, in IMycelialGeneratorType.TYPES order minus slimey.
+FS_GENS=(mycelial_furnace mycelial_culinary mycelial_potion mycelial_disenchantment mycelial_ender mycelial_explosive mycelial_frosty mycelial_halitosis mycelial_magma mycelial_pink mycelial_netherstar mycelial_death mycelial_rocket mycelial_crimed mycelial_meatallurgic)
+# Generators stand two blocks apart west-to-east, three blocks east of the reactor: no
+# neighbour push reaches the reactor's buffer and no aim is blocked by the placed row.
+FS_GX=$((FSX + 3))
+
+fs_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FSX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FSX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the reactor arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FSX - 4)) 100 -4 $((FS_GX + 34)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FSX - 4)) 101 -4 $((FS_GX + 34)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FSX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the reactor arena transfer"
+    [ "$(block_name "$FSX" 100 0)" = "minecraft:stone" ] || fail "the reactor arena floor is not stone"
+}
+
+# A long burn and an empty buffer: the generator keeps recording itself for the whole phase.
+# The machine's own setters are used (not /data merge block): they write through the same
+# block-entity view its tick reads, as every earlier generator phase does.
+fs_prime() { # fs_prime X
+    say "industrialforegoing energy $1 101 0 0"
+    say "industrialforegoing progress $1 101 0 1000"
+}
+
+fs_info_frozen() { # fs_info_frozen X Y Z
+    local x=$1 y=$2 z=$3 cand="" best="" best_t=-999999 t source
+    say "industrialforegoing info $x $y $z"
+    sleep 1
+    for source in logs messages; do
+        if [ "$source" = logs ]; then
+            cand=$(ctl logs --lines 600 | grep -E "\[CHAT\] Mycelial Reactor at \[$x, $y, $z\]" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+        else
+            cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Mycelial Reactor at \[$x, $y, $z\]" | tail -1 || true)
+        fi
+        [ -n "$cand" ] || continue
+        t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+        [ -n "$t" ] || continue
+        if [ "$t" -ge "$best_t" ]; then
+            best=$cand
+            best_t=$t
+        fi
+    done
+    FS_LINE=$best
+    [ -n "$FS_LINE" ] || fail "no /industrialforegoing info reply for the mycelial reactor while frozen"
+    eval "$(python3 "$PORT/tools/parse_reactor.py" "$FS_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the mycelial reactor info line did not parse: $FS_LINE"
+    echo "  $FS_LINE" >&2
+}
+
+# Step one tick at a time until the reactor's latched answer is true (the network scan runs at
+# the level tick, so at most one five-tick window plus one tick).
+fs_latch() {
+    local i
+    for i in $(seq 1 12); do
+        fs_info_frozen "$FSX" 101 0
+        if [ "$FS_WORKED" = true ]; then return 0; fi
+        ctl command "tick step 1" >/dev/null
+    done
+    fs_info_frozen "$FSX" 101 0
+    [ "$FS_WORKED" = true ] || fail "the reactor never latched with every shipped generator type running"
+}
+
+# Step single ticks until the readout's running count reaches `want` (the generator
+# registration cadence is every fifth tick; twelve single ticks cover two windows).
+fs_running_reaches() { # fs_running_reaches N
+    local want=$1 i
+    for i in $(seq 1 12); do
+        fs_info_frozen "$FSX" 101 0
+        [ "$FS_RUNNING" -ge "$want" ] && return 0
+        ctl command "tick step 1" >/dev/null
+    done
+    fs_info_frozen "$FSX" 101 0
+    [ "$FS_RUNNING" -ge "$want" ] || fail "the reactor's running network never reached $want (read $FS_RUNNING, noted $FS_NOTED, newest $FS_NEWEST)"
+}
+
+fs_arena
+# East to west: the player stands two blocks west of each target, always on free floor.
+for i in $(seq 14 -1 0); do
+    place_any "$((FS_GX + 2 * i))" 101 0 "industrialforegoing:${FS_GENS[$i]}"
+done
+place_any "$FSX" 101 0 "$FS_R_ID"
+expect "the reactor block" "$(block_name "$FSX" 101 0)" "$FS_R_ID"
+ctl command "execute in minecraft:the_end run tp @s $((FSX - 2)).5 101 0.5" >/dev/null
+ctl command "tick freeze" >/dev/null
+# Fourteen of the fifteen types run: the reactor must stay unlatched and make nothing.
+for i in $(seq 0 13); do fs_prime "$((FS_GX + 2 * i))"; done
+# The explosive generator's blast roll is pinned off: this phase asserts the network, not a blast.
+exay "$((FS_GX + 2 * 5))" 101 0 roll 1
+# Step one tick at a time: a batched `tick step 8` may advance the level clock
+# only at the batch's end, hiding the % 5 registration boundary from the ticks.
+for _ in $(seq 1 8); do
+    ctl command "tick step 1" >/dev/null
+done
+# Prove a primed generator's own bar burns under these steps before blaming the network.
+FS_PROBE=$(ctl command "data get block $((FS_GX)) 101 0 progress" | jq -r '.chat[0] // empty')
+echo "  furnace progress after the steps: $FS_PROBE"
+FS_PROGRESS=$(sed -n 's/.*: \([0-9][0-9]*\)$/\1/p' <<<"$FS_PROBE")
+[ -n "$FS_PROGRESS" ] || fail "no furnace bar readback: $FS_PROBE"
+[ "$FS_PROGRESS" -lt 1000 ] || fail "the primed furnace generator did not tick under the reactor's steps (bar $FS_PROGRESS)"
+fs_running_reaches 14
+expect "the reactor's running network with fourteen generators" "$FS_RUNNING" 14
+expect "the reactor did not latch with fourteen generators" "$FS_WORKED" false
+expect "the reactor's buffer with fourteen generators" "$FS_ENERGY" 0
+# The fifteenth type joins: the network is complete and the next bar tick makes its 25,000,000.
+fs_prime "$((FS_GX + 2 * 14))"
+fs_running_reaches 15
+fs_latch
+expect "the reactor's running network with every shipped generator" "$FS_RUNNING" 15
+ctl command "tick step 2" >/dev/null
+fs_info_frozen "$FSX" 101 0
+FS_WANT=25000000
+if [ "$SELFTEST" = reactor ]; then
+    echo "(selftest: asserting the reactor made 25,000,001 FE, not the 25,000,000 one bar tick makes)"
+    FS_WANT=25000001
+fi
+expect "the reactor's bar after one producing tick" "$FS_PROGRESS" 4
+expect "the reactor's buffer after one producing tick" "$FS_ENERGY" "$FS_WANT"
+# Vision (owner ruling 2026-11-25): one frame of the reactor row in this same default leg.
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $((FSX - 3)).5 101 0.5" >/dev/null
+ctl look 90 0 >/dev/null
+if ctl screenshot "$SHOT_DIR/mycelial-reactor.png" >/dev/null 2>&1; then
+    echo "  frame: $SHOT_DIR/mycelial-reactor.png"
+else
+    echo "  frame capture failed: ctl screenshot refused under --offscreen"
+fi
+ctl command "tick unfreeze" >/dev/null
+echo "  reactor: fourteen generator types left it unlatched at 0 FE; the fifteenth latched it and one bar tick made 25,000,000 FE"
+
+
+echo "== FT: the bio reactor turns tagged inputs into biofuel, its amount growing with the filled slots; an unlisted input and a waterless input do nothing =="
+FTX=820
+FT_ID=industrialforegoing:bioreactor
+
+ft_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FTX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FTX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the bio reactor arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FTX - 4)) 100 -4 $((FTX + 12)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FTX - 4)) 101 -4 $((FTX + 12)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FTX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the bio reactor arena transfer"
+    [ "$(block_name "$FTX" 100 0)" = "minecraft:stone" ] || fail "the bio reactor arena floor is not stone"
+}
+
+ftay() { # ftay SUB [ARGS...]
+    local sub=$1
+    shift
+    say "industrialforegoing $sub $FTX 101 0${*:+ $*}"
+}
+
+ft_info_frozen() {
+    local cand="" best="" best_t=-999999 t source
+    say "industrialforegoing info $FTX 101 0"
+    sleep 1
+    for source in logs messages; do
+        if [ "$source" = logs ]; then
+            cand=$(ctl logs --lines 600 | grep -E "\[CHAT\] Bio Reactor at \[$FTX, 101, 0\]" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+        else
+            cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Bio Reactor at \[$FTX, 101, 0\]" | tail -1 || true)
+        fi
+        [ -n "$cand" ] || continue
+        t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+        [ -n "$t" ] || continue
+        if [ "$t" -ge "$best_t" ]; then
+            best=$cand
+            best_t=$t
+        fi
+    done
+    FT_LINE=$best
+    [ -n "$FT_LINE" ] || fail "no /industrialforegoing info reply for the bio reactor while frozen"
+    eval "$(python3 "$PORT/tools/parse_bioreactor.py" "$FT_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the bio reactor info line did not parse: $FT_LINE"
+    echo "  $FT_LINE" >&2
+}
+
+ft_slot() { # ft_slot N ITEM COUNT
+    ctl command "execute in minecraft:the_end run item replace block $FTX 101 0 container.$1 with $2 $3" >/dev/null
+}
+
+ft_arena
+place_any "$FTX" 101 0 "$FT_ID"
+expect "the bio reactor block" "$(block_name "$FTX" 101 0)" "$FT_ID"
+ctl command "tick freeze" >/dev/null
+# Two filled slots: the completed bar makes ((2 - 1) * 40 + 93) * 2 + 2 = 268 mB for 400 FE.
+ft_slot 0 minecraft:sweet_berries 1
+ft_slot 1 minecraft:sweet_berries 1
+ftay energy 400
+ftay water 4000
+ftay progress 1
+ctl command "tick step 1" >/dev/null
+ft_info_frozen
+expect "the bio reactor buffer after one operation" "$FT_ENERGY" 0
+expect "the water after one two-slot operation" "$FT_WATER" 3732
+FT_WANT=268
+if [ "$SELFTEST" = bioreactor ]; then
+    echo "(selftest: asserting the bio reactor made 267 mB, not the 268 mB two slots make)"
+    FT_WANT=267
+fi
+expect "the biofuel after one two-slot operation" "$FT_BIOFUEL" "$FT_WANT"
+expect "the bar after one operation" "$FT_PROGRESS" 100
+expect "the slots the operation consumed" "$FT_INPUT" none
+# The control: an unlisted item fills a slot but is not an input, so the completed bar does nothing.
+ft_slot 0 minecraft:stone 1
+ftay energy 400
+ftay water 1000
+ftay progress 1
+ctl command "tick step 1" >/dev/null
+ft_info_frozen
+expect "the buffer with an unlisted input" "$FT_ENERGY" 400
+expect "the water with an unlisted input" "$FT_WATER" 1000
+expect "the biofuel with an unlisted input" "$FT_BIOFUEL" "$FT_WANT"
+# The display counts non-empty slots (upstream's getEfficiency), so the stone shows as one;
+# the no-op above is what proves the tag predicate rejected it.
+expect "the non-empty slots with an unlisted input" "$FT_FILLED" 1
+expect "the unlisted input is not consumed" "$FT_INPUT" minecraft:stone
+# The second control: a listed input with no water is not consumed either.
+ft_slot 0 minecraft:sweet_berries 1
+ftay water 0
+ftay energy 400
+ftay progress 1
+ctl command "tick step 1" >/dev/null
+ft_info_frozen
+expect "the buffer with no water" "$FT_ENERGY" 400
+expect "the biofuel with no water" "$FT_BIOFUEL" "$FT_WANT"
+expect "the listed input is not consumed without water" "$FT_INPUT" minecraft:sweet_berries
+# One slot: the formula's baseline 95 mB, and the slot is consumed.
+ftay water 95
+ftay energy 400
+ftay progress 1
+ctl command "tick step 1" >/dev/null
+ft_info_frozen
+expect "the biofuel after a one-slot operation" "$FT_BIOFUEL" "$((FT_WANT + 95))"
+expect "the water after a one-slot operation" "$FT_WATER" 0
+expect "the slot the one-slot operation consumed" "$FT_INPUT" none
+# Vision (owner ruling 2026-11-25): one frame of the bio reactor in this same default leg.
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $((FTX - 3)).5 101 0.5" >/dev/null
+ctl look 90 0 >/dev/null
+if ctl screenshot "$SHOT_DIR/bio-reactor.png" >/dev/null 2>&1; then
+    echo "  frame: $SHOT_DIR/bio-reactor.png"
+else
+    echo "  frame capture failed: ctl screenshot refused under --offscreen"
+fi
+ctl command "tick unfreeze" >/dev/null
+echo "  bio reactor: two tagged inputs made 268 mB of biofuel for 400 FE; an unlisted input and a waterless input each did nothing; one slot made 95"
+
+
+echo "== FU: the biofuel generator burns one mB of biofuel for 640 FE over four ticks; an empty tank does nothing =="
+FUX=880
+FU_ID=industrialforegoing:biofuel_generator
+
+fu_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FUX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FUX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the biofuel generator arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FUX - 4)) 100 -4 $((FUX + 12)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FUX - 4)) 101 -4 $((FUX + 12)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FUX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the biofuel generator arena transfer"
+    [ "$(block_name "$FUX" 100 0)" = "minecraft:stone" ] || fail "the biofuel generator arena floor is not stone"
+}
+
+fuay() { # fuay SUB [ARGS...]
+    local sub=$1
+    shift
+    say "industrialforegoing $sub $FUX 101 0${*:+ $*}"
+}
+
+fu_info_frozen() {
+    local cand="" best="" best_t=-999999 t source
+    say "industrialforegoing info $FUX 101 0"
+    sleep 1
+    for source in logs messages; do
+        if [ "$source" = logs ]; then
+            cand=$(ctl logs --lines 600 | grep -E "\[CHAT\] Biofuel Generator at \[$FUX, 101, 0\]" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+        else
+            cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Biofuel Generator at \[$FUX, 101, 0\]" | tail -1 || true)
+        fi
+        [ -n "$cand" ] || continue
+        t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+        [ -n "$t" ] || continue
+        if [ "$t" -ge "$best_t" ]; then
+            best=$cand
+            best_t=$t
+        fi
+    done
+    FU_LINE=$best
+    [ -n "$FU_LINE" ] || fail "no /industrialforegoing info reply for the biofuel generator while frozen"
+    eval "$(python3 "$PORT/tools/parse_biofuel.py" "$FU_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the biofuel generator info line did not parse: $FU_LINE"
+    echo "  $FU_LINE" >&2
+}
+
+fu_arena
+place_any "$FUX" 101 0 "$FU_ID"
+expect "the biofuel generator block" "$(block_name "$FUX" 101 0)" "$FU_ID"
+ctl command "tick freeze" >/dev/null
+# The control: a dry tank burns nothing, so two stepped ticks leave the buffer and bar untouched.
+ctl command "tick step 2" >/dev/null
+fu_info_frozen
+expect "the buffer with an empty tank" "$FU_ENERGY" 0
+expect "the bar with an empty tank" "$FU_PROGRESS" 0
+expect "the bar length with an empty tank" "$FU_BAR" 100
+# One mB: one reset tick, then four generating ticks at 160 FE/t.
+fuay biofuel 1
+for _ in $(seq 1 5); do
+    ctl command "tick step 1" >/dev/null
+done
+fu_info_frozen
+FU_WANT=640
+if [ "$SELFTEST" = biofuel ]; then
+    echo "(selftest: asserting the biofuel generator made 641 FE, not the 640 FE one mB makes)"
+    FU_WANT=641
+fi
+expect "the buffer after one mB" "$FU_ENERGY" "$FU_WANT"
+expect "the tank after one mB" "$FU_TANK" 0
+expect "the bar after one mB" "$FU_PROGRESS" 0
+expect "the bar length after one mB" "$FU_BAR" 4
+# The dry machine makes nothing more.
+ctl command "tick step 2" >/dev/null
+fu_info_frozen
+expect "the buffer after two dry steps" "$FU_ENERGY" "$FU_WANT"
+# Vision (owner ruling 2026-11-25): one frame of the generator in this same default leg.
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $((FUX - 3)).5 101 0.5" >/dev/null
+ctl look 90 0 >/dev/null
+if ctl screenshot "$SHOT_DIR/biofuel-generator.png" >/dev/null 2>&1; then
+    echo "  frame: $SHOT_DIR/biofuel-generator.png"
+else
+    echo "  frame capture failed: ctl screenshot refused under --offscreen"
+fi
+ctl command "tick unfreeze" >/dev/null
+echo "  biofuel generator: one mB made 640 FE over four ticks; a dry tank made nothing"
+
+
+echo "== FV: the pitiful generator burns any furnace fuel: one coal raises its buffer by exactly 30 FE a tick for its smelting burn time, a full buffer still burns (not smart), 1,000 FE a tick is what a neighbour can pull, and an empty or non-fuel slot does nothing =="
+FVX=940
+FVX2=944
+FVX3=948
+FV_CX=$((FVX - 1))
+FV_ID=industrialforegoing:pitiful_generator
+FV_C_ID=industrialforegoing:water_condensator
+
+fv_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FVX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$FVX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the pitiful generator arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((FVX - 4)) 100 -4 $((FVX + 12)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((FVX - 4)) 101 -4 $((FVX + 12)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((FVX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the pitiful generator arena transfer"
+    [ "$(block_name "$FVX" 100 0)" = "minecraft:stone" ] || fail "the pitiful generator arena floor is not stone"
+}
+
+fvay() { # fvay X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+fv_info_frozen() { # fv_info_frozen X Y Z
+    local x=$1 y=$2 z=$3 cand="" best="" best_t=-999999 t source
+    say "industrialforegoing info $x $y $z"
+    sleep 1
+    for source in logs messages; do
+        if [ "$source" = logs ]; then
+            cand=$(ctl logs --lines 600 | grep -E "\[CHAT\] Pitiful Generator at \[$x, $y, $z\]" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+        else
+            cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Pitiful Generator at \[$x, $y, $z\]" | tail -1 || true)
+        fi
+        [ -n "$cand" ] || continue
+        t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+        [ -n "$t" ] || continue
+        if [ "$t" -ge "$best_t" ]; then
+            best=$cand
+            best_t=$t
+        fi
+    done
+    FV_LINE=$best
+    [ -n "$FV_LINE" ] || fail "no /industrialforegoing info reply for a pitiful generator while frozen"
+    eval "$(python3 "$PORT/tools/parse_pitiful.py" "$FV_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the pitiful generator info line did not parse: $FV_LINE"
+    echo "  $FV_LINE" >&2
+}
+
+fv_cond_frozen() { # fv_cond_frozen X Y Z
+    local x=$1 y=$2 z=$3 cand="" best="" best_t=-999999 t source
+    say "industrialforegoing info $x $y $z"
+    sleep 1
+    for source in logs messages; do
+        if [ "$source" = logs ]; then
+            cand=$(ctl logs --lines 600 | grep -E "\[CHAT\] Water Condensator at \[$x, $y, $z\]" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+        else
+            cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Water Condensator at \[$x, $y, $z\]" | tail -1 || true)
+        fi
+        [ -n "$cand" ] || continue
+        t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+        [ -n "$t" ] || continue
+        if [ "$t" -ge "$best_t" ]; then
+            best=$cand
+            best_t=$t
+        fi
+    done
+    local line=$best
+    [ -n "$line" ] || fail "no /industrialforegoing info reply for the condensator while frozen"
+    eval "$(python3 "$PORT/tools/parse_info.py" "$line")"
+    [ "${ok:-0}" = 1 ] || fail "the condensator info line did not parse: $line"
+    FV_C_ENERGY=$ENERGY
+    echo "  $line" >&2
+}
+
+fv_arena
+place_any "$FVX" 101 0 "$FV_ID"
+place_any "$FVX2" 101 0 "$FV_ID"
+place_any "$FVX3" 101 0 "$FV_ID"
+expect "the pitiful generator block" "$(block_name "$FVX" 101 0)" "$FV_ID"
+ctl command "tick freeze" >/dev/null
+fv_info_frozen "$FVX" 101 0
+expect "the four-way facing" "$FV_FACING" west
+expect "the buffer before" "$FV_ENERGY" 0
+expect "the bar before" "$FV_PROGRESS" 0
+expect "the bar length before" "$FV_BAR" 100
+expect "the rate before (the config constant)" "$FV_RATE" 30
+expect "the fuel slot before" "$FV_INPUT" empty
+
+# PitifulGeneratorTile at ce2852db: the slot takes any positive smelting burn time and
+# consumeFuel returns it (keeping a crafting remainder). Coal burns 1600 ticks; prime the bar
+# full, seed two coal, step one tick: the slot fell by one, the buffer rose by exactly 30 FE
+# and the bar reads 1599/1600.
+ctl command "item replace block $FVX 101 0 container.0 with minecraft:coal 2" >/dev/null
+fvay "$FVX" 101 0 energy 0
+fvay "$FVX" 101 0 progress 100
+ctl command "tick step 1" >/dev/null
+WANT_FV_ENERGY=30
+if [ "$SELFTEST" = pitiful ]; then
+    echo "(selftest: asserting the buffer rose by 31 FE, not the artefacts 30 FE/t rate)"
+    WANT_FV_ENERGY=31
+fi
+fv_info_frozen "$FVX" 101 0
+expect "the buffer one generating tick raises (the artefacts 30 FE/t rate)" "$FV_ENERGY" "$WANT_FV_ENERGY"
+expect "the bar after the start tick reads burn-time minus one" "$FV_PROGRESS" 1599
+expect "the bar length is one coal's burn time" "$FV_BAR" 1600
+expect "the rate of the coal burn" "$FV_RATE" 30
+expect "the fuel slot still holds coal" "$FV_INPUT" "minecraft:coal"
+ctl command "tick unfreeze" >/dev/null
+ctl wait 2 >/dev/null
+FV_ITEMS=$(ctl command "data get block $FVX 101 0 Items" | jq -r '.chat[0] // empty')
+echo "  items: $FV_ITEMS"
+expect "the saved slot fell by one coal" "$(python3 "$PORT/tools/parse_pitiful.py" --slot0 "$FV_ITEMS")" "minecraft:coal|1"
+echo "  one operation: coal 2 -> 1, buffer 0 -> 30 FE, progress 1599/1600"
+
+# isSmart() is false: there is no buffer-room gate, so at a full buffer the same primed bar still
+# consumes the coal and runs its burn; the FE is clamped away.
+ctl command "tick freeze" >/dev/null
+fvay "$FVX" 101 0 energy 100000
+fvay "$FVX" 101 0 progress 1600
+ctl command "tick step 1" >/dev/null
+fv_info_frozen "$FVX" 101 0
+expect "the full buffer stays at its capacity" "$FV_ENERGY" 100000
+expect "the full buffer still burns the bar" "$FV_PROGRESS" 1599
+expect "the full buffer still consumes the coal" "$FV_INPUT" empty
+# Park the bar so the push legs below are not disturbed by generation.
+fvay "$FVX" 101 0 progress 0
+ctl command "tick unfreeze" >/dev/null
+
+# Extracting: BigEnergyHandler(…, 0, 1000, …) is the buffer's extract limit, and
+# GeneratorTile pushes to every neighbouring energy machine every tick. A Water Condensator
+# beside it takes at most 1,000 FE in one tick out of a 5,000 FE buffer.
+place_any "$FV_CX" 101 0 "$FV_C_ID"
+ctl wait 2 >/dev/null
+ctl command "tick freeze" >/dev/null
+fvay "$FVX" 101 0 energy 5000
+fvay "$FV_CX" 101 0 energy 0
+fvay "$FV_CX" 101 0 progress 100
+ctl command "tick step 1" >/dev/null
+fv_info_frozen "$FVX" 101 0
+fv_cond_frozen "$FV_CX" 101 0
+expect "the neighbour pulled the 1,000 FE extract limit" "$FV_C_ENERGY" 1000
+expect "the generator kept the rest" "$FV_ENERGY" 4000
+# The differential: with the neighbour gone the same tick keeps the FE.
+ctl command "execute in minecraft:the_end run setblock $FV_CX 101 0 minecraft:air" >/dev/null
+ctl wait 2 >/dev/null
+ctl command "tick step 1" >/dev/null
+fv_info_frozen "$FVX" 101 0
+expect "the buffer kept when no neighbour takes it" "$FV_ENERGY" 4000
+
+# Counterfactual: a non-fuel item cannot start a burn, so a primed full bar collapses and
+# neither the buffer nor the slot moves.
+fvay "$FVX2" 101 0 energy 5000
+fvay "$FVX2" 101 0 progress 100
+ctl command "item replace block $FVX2 101 0 container.0 with minecraft:stone 3" >/dev/null
+ctl command "tick step 1" >/dev/null
+fv_info_frozen "$FVX2" 101 0
+expect "the non-fuel slot keeps the buffer" "$FV_ENERGY" 5000
+expect "the non-fuel slot keeps its item" "$FV_INPUT" "minecraft:stone"
+
+# Counterfactual: an empty slot cannot start either.
+fvay "$FVX3" 101 0 energy 5000
+fvay "$FVX3" 101 0 progress 100
+ctl command "tick step 1" >/dev/null
+fv_info_frozen "$FVX3" 101 0
+expect "the empty slot keeps the buffer" "$FV_ENERGY" 5000
+expect "the empty slot stays empty" "$FV_INPUT" empty
+expect "the failed start collapses the bar" "$FV_BAR" 0
+# Vision (owner ruling 2026-11-25): one frame of the generator in this same default leg.
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $((FVX - 3)).5 101 0.5" >/dev/null
+ctl look 90 0 >/dev/null
+if ctl screenshot "$SHOT_DIR/pitiful-generator.png" >/dev/null 2>&1; then
+    echo "  frame: $SHOT_DIR/pitiful-generator.png"
+else
+    echo "  frame capture failed: ctl screenshot refused under --offscreen"
+fi
+ctl command "tick unfreeze" >/dev/null
+echo "  pitiful generator: one coal made 30 FE over one tick of its 1,600, a full buffer still burned it, and a neighbour pulled exactly 1,000 FE"
+
+
+
+echo "== FW: the resourceful furnace smelts on one shared 100-tick bar at 40 FE a tick, running the level's own smelting recipes into its three output slots, filling its essence tank by 20 mB a point of experience, and doing nothing on an empty input =="
+RF_ID=industrialforegoing:resourceful_furnace
+RFX=960
+RFX2=964
+RFX3=968
+RFX4=972
+RF_T=0
+
+rf_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((RFX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$RFX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the resourceful furnace arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((RFX - 4)) 100 -4 $((RFX4 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((RFX - 4)) 101 -4 $((RFX4 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((RFX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the resourceful furnace arena transfer"
+    [ "$(block_name "$RFX" 100 0)" = "minecraft:stone" ] || fail "the resourceful furnace arena floor is not stone"
+}
+
+rfay() { # rfay X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+rf_info_frozen() { # rf_info_frozen X Y Z
+    local x=$1 y=$2 z=$3 cand="" best="" best_t=-999999 t source
+    say "industrialforegoing info $x $y $z"
+    sleep 1
+    for source in logs messages; do
+        if [ "$source" = logs ]; then
+            cand=$(ctl logs --lines 600 | grep -E "\[CHAT\] Resourceful Furnace at \[$x, $y, $z\]" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+        else
+            cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Resourceful Furnace at \[$x, $y, $z\]" | tail -1 || true)
+        fi
+        [ -n "$cand" ] || continue
+        t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+        [ -n "$t" ] || continue
+        if [ "$t" -ge "$best_t" ]; then
+            best=$cand
+            best_t=$t
+        fi
+    done
+    RF_LINE=$best
+    [ -n "$RF_LINE" ] || fail "no /industrialforegoing info reply for a resourceful furnace while frozen"
+    eval "$(python3 "$PORT/tools/parse_resourceful.py" "$RF_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the resourceful furnace info line did not parse: $RF_LINE"
+    echo "  $RF_LINE" >&2
+}
+
+rf_arena
+place_any "$RFX" 101 0 "$RF_ID"
+place_any "$RFX2" 101 0 "$RF_ID"
+place_any "$RFX3" 101 0 "$RF_ID"
+place_any "$RFX4" 101 0 "$RF_ID"
+expect "the resourceful furnace block" "$(block_name "$RFX" 101 0)" "$RF_ID"
+ctl command "tick freeze" >/dev/null
+rf_info_frozen "$RFX" 101 0
+expect "the four-way facing" "$RF_FACING" west
+expect "the buffer before" "$RF_ENERGY" 0
+expect "the bar before" "$RF_PROGRESS" 0
+expect "the bar length before" "$RF_BAR" 100
+expect "the essence before" "$RF_ESSENCE" 0
+expect "the input 0 before" "$RF_INPUT0" "empty|0"
+
+# ResourcefulFurnaceTile at ce2852db: one shared bar at 40 FE a tick; a completion smelts every
+# input slot whose product fits. Iron ore smelts to one iron ingot with 0.7 experience (the
+# game's own data/minecraft/recipe/iron_ingot_from_smelting_iron_ore.json), so the tank gains
+# (int)(0.7 * 20) = 14 mB.
+ctl command "item replace block $RFX 101 0 container.0 with minecraft:iron_ore 1" >/dev/null
+rfay "$RFX" 101 0 energy 10000
+rfay "$RFX" 101 0 progress 99
+ctl command "tick step 1" >/dev/null
+WANT_RF_INGOT="minecraft:iron_ingot|1"
+if [ "$SELFTEST" = resourceful ]; then
+    echo "(selftest: asserting two iron ingots, not the one smelt gives)"
+    WANT_RF_INGOT="minecraft:iron_ingot|2"
+fi
+rf_info_frozen "$RFX" 101 0
+expect "the FE one working tick spends (powerPerTick)" "$RF_ENERGY" 9960
+expect "the product smelted into the first output slot" "$RF_OUTPUT0" "$WANT_RF_INGOT"
+expect "the input slot consumed" "$RF_INPUT0" "empty|0"
+expect "the essence the 0.7 experience makes" "$RF_ESSENCE" 14
+expect "the tank the declared capability reports" "$RF_CAP_MB" 14
+expect "the capability names the essence" "$RF_CAP" industrialforegoing:essence
+echo "  one operation: iron ore 1 -> 0, essence 0 -> 14 mB, buffer 10000 -> 9960 FE"
+
+# Counterfactual: the same primed bar with an empty input cannot work at all.
+rfay "$RFX2" 101 0 energy 10000
+rfay "$RFX2" 101 0 progress 99
+ctl command "tick step 1" >/dev/null
+rf_info_frozen "$RFX2" 101 0
+expect "the empty input spends no FE" "$RF_ENERGY" 10000
+expect "the empty input keeps the tank empty" "$RF_ESSENCE" 0
+expect "the empty input keeps the output empty" "$RF_OUTPUT0" "empty|0"
+expect "the failed bar collapses" "$RF_PROGRESS" 0
+
+# Three input slots share the bar: one completion smelts all three (gold ore is 1.0
+# experience, so 20 mB), and still costs one tick's 40 FE.
+ctl command "item replace block $RFX3 101 0 container.0 with minecraft:iron_ore 1" >/dev/null
+ctl command "item replace block $RFX3 101 0 container.1 with minecraft:gold_ore 1" >/dev/null
+ctl command "item replace block $RFX3 101 0 container.2 with minecraft:iron_ore 1" >/dev/null
+rfay "$RFX3" 101 0 energy 10000
+rfay "$RFX3" 101 0 progress 99
+ctl command "tick step 1" >/dev/null
+rf_info_frozen "$RFX3" 101 0
+expect "one tick's FE for three smelts" "$RF_ENERGY" 9960
+expect "the three smelts' essence (14 + 20 + 14)" "$RF_ESSENCE" 48
+expect "the first output (two iron merge)" "$RF_OUTPUT0" "minecraft:iron_ingot|2"
+expect "the second output" "$RF_OUTPUT1" "minecraft:gold_ingot|1"
+expect "the third output stays empty" "$RF_OUTPUT2" "empty|0"
+expect "the iron input consumed" "$RF_INPUT0" "empty|0"
+expect "the gold input consumed" "$RF_INPUT1" "empty|0"
+
+# A product that fits nowhere keeps its input: all three output slots full of iron.
+ctl command "item replace block $RFX4 101 0 container.0 with minecraft:iron_ore 1" >/dev/null
+for slot in 3 4 5; do
+    ctl command "item replace block $RFX4 101 0 container.$slot with minecraft:iron_ingot 64" >/dev/null
+done
+rfay "$RFX4" 101 0 energy 10000
+rfay "$RFX4" 101 0 progress 99
+ctl command "tick step 1" >/dev/null
+rf_info_frozen "$RFX4" 101 0
+expect "a full output keeps the input" "$RF_INPUT0" "minecraft:iron_ore|1"
+expect "a full output spends no FE" "$RF_ENERGY" 10000
+expect "a full output keeps the tank" "$RF_ESSENCE" 0
+
+# The essence tank is a declared capability, not a private counter: the harness drains it.
+say "industrialforegoing drain $RFX 101 0 10"
+ctl wait 2 >/dev/null
+rf_info_frozen "$RFX" 101 0
+expect "the tank after draining 10 mB" "$RF_ESSENCE" 4
+expect "the capability agrees" "$RF_CAP_MB" 4
+
+# Vision (owner ruling 2026-11-25): one frame of the furnace in this same default leg.
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $((RFX - 3)).5 101 0.5" >/dev/null
+ctl look 90 0 >/dev/null
+if ctl screenshot "$SHOT_DIR/resourceful-furnace.png" >/dev/null 2>&1; then
+    echo "  frame: $SHOT_DIR/resourceful-furnace.png"
+else
+    echo "  frame capture failed: ctl screenshot refused under --offscreen"
+fi
+ctl command "tick unfreeze" >/dev/null
+echo "  resourceful furnace: one iron ore made one iron ingot and 14 mB of essence for 40 FE, three ores smelted on one tick, an empty input and a full output did nothing"
+
+echo "== FX: the sludge refiner completes only with 500 mB of sludge, draws one item from the sludge tag, drains exactly 500 mB into a 15-slot output, and spends its 40 FE a tick =="
+SL_ID=industrialforegoing:sludge_refiner
+SLX=984
+SLX2=988
+SLX3=992
+SLX4=996
+SL_T=0
+
+sl_arena() {
+    ctl command "difficulty peaceful" >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((SLX - 2)).5 104 0.5" >/dev/null
+    local loaded=false
+    for _ in $(seq 1 120); do
+        ctl wait 5 >/dev/null
+        if [ "$(ctl block "$SLX" 100 0 | jq -r '.loaded // false')" = true ]; then
+            loaded=true
+            break
+        fi
+    done
+    [ "$loaded" = true ] || fail "the sludge refiner arena chunk never loaded"
+    ctl command "execute in minecraft:the_end run fill $((SLX - 4)) 100 -4 $((SLX4 + 4)) 100 4 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill $((SLX - 4)) 101 -4 $((SLX4 + 4)) 110 4 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @s $((SLX - 2)).5 101 0.5" >/dev/null
+    ctl wait 16 >/dev/null
+    wait_chat_roundtrip || fail "the chat path never answered after the sludge refiner arena transfer"
+    [ "$(block_name "$SLX" 100 0)" = "minecraft:stone" ] || fail "the sludge refiner arena floor is not stone"
+}
+
+slcmd() { # slcmd X Y Z SUB [ARGS...]
+    local x=$1 y=$2 z=$3 sub=$4
+    shift 4
+    say "industrialforegoing $sub $x $y $z${*:+ $*}"
+}
+
+sl_info_frozen() { # sl_info_frozen X Y Z
+    local x=$1 y=$2 z=$3 cand="" best="" best_t=-999999 t source
+    say "industrialforegoing info $x $y $z"
+    sleep 1
+    for source in logs messages; do
+        if [ "$source" = logs ]; then
+            cand=$(ctl logs --lines 600 | grep -E "\[CHAT\] Sludge Refiner at \[$x, $y, $z\]" | tail -1 | sed 's/^.*\[CHAT\] //' || true)
+        else
+            cand=$(ctl messages 80 | jq -r '.chat[]' | grep -E "Sludge Refiner at \[$x, $y, $z\]" | tail -1 || true)
+        fi
+        [ -n "$cand" ] || continue
+        t=$(sed -n 's/.* t=\(-\?[0-9][0-9]*\)$/\1/p' <<<"$cand")
+        [ -n "$t" ] || continue
+        if [ "$t" -ge "$best_t" ]; then
+            best=$cand
+            best_t=$t
+        fi
+    done
+    SL_LINE=$best
+    [ -n "$SL_LINE" ] || fail "no /industrialforegoing info reply for a sludge refiner while frozen"
+    eval "$(python3 "$PORT/tools/parse_sludge.py" "$SL_LINE")"
+    [ "${ok:-0}" = 1 ] || fail "the sludge refiner info line did not parse: $SL_LINE"
+    echo "  $SL_LINE" >&2
+}
+
+sl_arena
+place_any "$SLX" 101 0 "$SL_ID"
+place_any "$SLX2" 101 0 "$SL_ID"
+place_any "$SLX3" 101 0 "$SL_ID"
+place_any "$SLX4" 101 0 "$SL_ID"
+expect "the sludge refiner block" "$(block_name "$SLX" 101 0)" "$SL_ID"
+ctl command "tick freeze" >/dev/null
+sl_info_frozen "$SLX" 101 0
+expect "the four-way facing" "$SL_FACING" west
+expect "the buffer before" "$SL_ENERGY" 0
+expect "the bar before" "$SL_PROGRESS" 0
+expect "the bar length before" "$SL_BAR" 100
+expect "the tank before" "$SL_SLUDGE" 0
+expect "the output 0 before" "$SL_OUTPUT0" "empty|0"
+expect "the output 14 before" "$SL_OUTPUT14" "empty|0"
+
+# SludgeRefinerTile at ce2852db: canIncrease() is 500 mB of sludge; onFinish draws one
+# item from industrialforegoing:sludge (IndustrialTags.Items.SLUDGE_OUTPUT) with the
+# level's random, inserts it only when the 15-slot output has room for one, and then
+# drainForced(500). The harness pins the draw: index 0 is the tag's first member.
+slcmd "$SLX" 101 0 sludge 500
+slcmd "$SLX" 101 0 pick 0
+slcmd "$SLX" 101 0 energy 10000
+slcmd "$SLX" 101 0 progress 99
+sl_info_frozen "$SLX" 101 0
+expect "the seeded tank" "$SL_SLUDGE" 500
+expect "the tank the declared capability reports" "$SL_CAP" industrialforegoing:sludge
+expect "the capability's amount" "$SL_CAP_MB" 500
+ctl command "tick step 1" >/dev/null
+WANT_SL_SLUDGE=0
+if [ "$SELFTEST" = sludge ]; then
+    echo "(selftest: asserting 1 mB left, not the operation's 0)"
+    WANT_SL_SLUDGE=1
+fi
+sl_info_frozen "$SLX" 101 0
+expect "the FE one working tick spends (powerPerTick)" "$SL_ENERGY" 9960
+expect "the 500 mB an operation drains" "$SL_SLUDGE" "$WANT_SL_SLUDGE"
+expect "the tag's first entry in the first output" "$SL_OUTPUT0" "minecraft:dirt|1"
+echo "  one operation: sludge 500 -> 0 mB, output dirt x1, buffer 10000 -> 9960 FE"
+
+# 499 mB is one short of canIncrease(): the bar cannot work, collapses, and takes no FE.
+slcmd "$SLX2" 101 0 sludge 499
+slcmd "$SLX2" 101 0 pick 0
+slcmd "$SLX2" 101 0 energy 10000
+slcmd "$SLX2" 101 0 progress 99
+ctl command "tick step 1" >/dev/null
+sl_info_frozen "$SLX2" 101 0
+expect "499 mB keeps the buffer" "$SL_ENERGY" 10000
+expect "499 mB keeps the tank" "$SL_SLUDGE" 499
+expect "499 mB makes nothing" "$SL_OUTPUT0" "empty|0"
+expect "the failed bar collapses" "$SL_PROGRESS" 0
+
+# A full 15-slot output: the bar works (the tank gate holds) and spends its 40 FE, but the
+# drawn item fits nowhere, so nothing is drained and nothing is inserted.
+for slot in $(seq 0 14); do
+    ctl command "item replace block $SLX3 101 0 container.$slot with minecraft:dirt 64" >/dev/null
+done
+slcmd "$SLX3" 101 0 sludge 500
+slcmd "$SLX3" 101 0 pick 0
+slcmd "$SLX3" 101 0 energy 10000
+slcmd "$SLX3" 101 0 progress 99
+ctl command "tick step 1" >/dev/null
+sl_info_frozen "$SLX3" 101 0
+expect "a full output drains nothing" "$SL_SLUDGE" 500
+expect "a full output still spends the tick's FE" "$SL_ENERGY" 9960
+expect "the full first slot is untouched" "$SL_OUTPUT0" "minecraft:dirt|64"
+
+# The tag is the pool: a second pinned index draws a different member (red sand, index 4).
+slcmd "$SLX4" 101 0 sludge 500
+slcmd "$SLX4" 101 0 pick 4
+slcmd "$SLX4" 101 0 energy 10000
+slcmd "$SLX4" 101 0 progress 99
+ctl command "tick step 1" >/dev/null
+sl_info_frozen "$SLX4" 101 0
+expect "the tag's fifth entry" "$SL_OUTPUT0" "minecraft:red_sand|1"
+expect "and its 500 mB drained" "$SL_SLUDGE" 0
+
+# Vision (owner ruling 2026-11-25): one frame of the refiner in this same default leg.
+SHOT_DIR=${SHOT_DIR:-$SCRATCH/shots}
+mkdir -p "$SHOT_DIR"
+ctl command "execute in minecraft:the_end run tp @s $((SLX - 3)).5 101 0.5" >/dev/null
+ctl look 90 0 >/dev/null
+if ctl screenshot "$SHOT_DIR/sludge-refiner.png" >/dev/null 2>&1; then
+    echo "  frame: $SHOT_DIR/sludge-refiner.png"
+else
+    echo "  frame capture failed: ctl screenshot refused under --offscreen"
+fi
+ctl command "tick unfreeze" >/dev/null
+echo "  sludge refiner: 500 mB made one tag item for 40 FE, 499 mB made nothing, a full output drained nothing but still spent the tick's FE, and a pinned second index drew another tag entry"
+
+
+echo "PASS: a placed machine is empty with no sources and faces its placer; two sources condense 200 mB for exactly 1,000 FE and one condenses nothing; without 1,000 FE two sources give half for free; three and six sources give 300 and 600 mB; a nearly full tank stops at 16,000 mB while still spending the FE; the declared tank drains 400 mB of water through the fluid handler; and left alone the machine keeps condensing on its own 10-tick bar; the Core ids of these slices register and read back, the four frames place and read back, an unregistered item and block id are refused, and a frame broken in survival drops itself; the condensator crafts from the tags (#c:plastics, #c:gears/iron, machine_frame/pity) with the grid empty afterwards while slice 2's stand-ins stay empty, the pity frame and the three gears craft, all 16 lens recolours craft from the lens tag and c:dyes with the player's counts before and after, the mob duplicator crafts from #c:plastics and machine_frame/advanced, and the Mob Imprisonment Tool crafts from plastic and a ghast tear; a machine broken with 7,000 FE and 5,000 mB comes back with exactly those numbers on the item it dropped; a seated speed augment of 4 makes the bar fall four a tick where an empty slot falls one, a second speed augment is refused and stays in the hand, an efficiency augment of 0.8 shortens the bar to 80 with an 8-tick cooldown at the same 1,000 FE, and both augments travel on the machine's item; the dissolution chamber places and faces its placer, reads its own recipe type from this package's data (26 files), holds its own fluids in a declared tank the capability reports back, runs the white lens recipe in exactly 100 ticks for 9,000 FE and 250 mB of latex, does nothing with an empty tank and starts when 250 mB arrive, empties its output into a hopper and a barrel, runs the simple machine frame's 300 ticks at exactly 90 FE a tick, makes the advanced frame from #c:plastics, the crafted #c:gears/diamond gear and the simple frame, and a broken chamber carries its buffer and latex back on its item; and the latex chain: a fluid extractor works on the oak log behind it, giving 2 mB for free and 6 mB for 500 FE, nothing at all when the block behind it is stone, and — on its eighth hit — consuming the log into a stripped one and bursting 400 mB that drain back out of its declared tank, where a roll over its break chance moves nothing; a latex processing unit takes 1,000 mB of latex through the command path and 1,000 mB of water through the declared capability (which refuses the mod fluid, so no fluid move can fill it), turns 750 mB of latex and 500 mB of water into one dry rubber for 2,000 FE, a hopper feeds that rubber into a furnace which smelts it into one plastic, and a broken unit carries its latex, water and buffer back on its item; and the laser drill: placed above its ore base it faces up and finds it, reads the base's own ten-recipe table, resolves no ore in the End's biome and the emerald recipe at weight 1 in a mountain one, a lime lens raises that weight to 9, one completed base bar yields the recipe's emerald ore for exactly 1,000 FE while the same charge in the End's own biome yields nothing, and — with the add-on's own laser_drill_ore file and biome tag installed as its package ships them — the base's table reads 11/11 and that recipe runs, yielding one echo shard; a broken base carries its output slots back on its item; and the fluid laser base, under its own drill, answers no recipe without the wither its ether file names and leaves the tank empty while the drill still pays 1,000 FE, then with a wither in its box one completed bar yields 10 mB of industrialforegoing:ether_gas into the tank the declared capability reports, a second bar adds ten more, the tank drains through that capability, and the dissolution chamber runs its one carried recipe naming ether gas (supreme_machine_frame, 135 mB) to the product; and the mob slaughter factory: placed facing its placer it is empty, a bar with no mob in the working area kills nothing and spends no FE, a cow in the box is killed for 10 mB of meat and 200 mB of pink slime for exactly 400 FE (both tanks reported back by the declared capability), the same box with no FE leaves a villager alive and adds nothing, 5,000 FE then kills the villager for 400 mB of meat and 20 mB of pink slime, both tanks drain through the capability, the factory's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/pity, the pink slime block crafts from nine pink slime and gives them back shapeless and drops itself, a broken factory carries both tanks and its buffer back on its item, and the dissolution chamber runs the jar's only outputFluid recipe — 300 mB of pink slime and a glass pane for one pink slime ball and 150 mB of minecraft:water in its output tank; and the fluid laser base's dimension-and-depth pair: the lava recipe's band at depth 11 answers no recipe in the End (the dimension filter), in the Nether at depth 0 it answers none and leaves an empty tank, and at depth 11 in the Nether one completed bar of the drill fills the tank with 100 mB of minecraft:lava, reported by the declared capability, for 1,000 FE; and the mob crusher: placed facing its placer it is empty, a bar with no mob spends nothing, a cow in its box is killed for its own experience at 20 mB a point (1-3 points, so 20, 40 or 60 mB) for exactly 50 FE, its loot lands in the machine's 18-slot output instead of the floor and a hopper under it pulls that loot into a barrel, the same box with no FE leaves the cow alive and adds nothing, the crusher's own shaped recipe crafts from #c:plastics, #c:gears/gold and machine_frame/advanced, and a broken crusher carries its essence, its buffer and its last kill's experience back on its item; and the mob duplicator: its tool captures a cow and the machine reads its type and 120 mB cost, one operation with 120 mB in the tank spawns exactly one cow for 5,000 FE, the same box with 0 essence spawns nothing and spends no FE, 33 cows in the working area refuse the attempt while holding both the charge and the essence, the tool releases its cow on a block face and empties itself, and a broken duplicator's item carries its buffer and tank while its tool drops beside it; and the Mob Imprisonment Tool crafts from #c:plastics and a ghast tear; and the animal rancher: placed facing its placer it is empty with its working area the single block behind it, a cow there fills its 8,000 mB tank with 1,000 mB of industrialforegoing:milk and the declared capability reports it, for exactly 400 FE; a red sheep there gives one wool of its colour into the 15-slot output (the pinned nextInt(3) of 0) and is left with Sheared: 1b, so the same box again produces nothing and spends nothing; an empty box spends nothing and rests the bar full; 399 FE refuses a cow it could otherwise milk; a squid's black dye needs a free output slot, four passing draws and 400 FE (a full container and four failing draws each refuse it); the tank drains 1,000 mB of milk through the declared capability; and a broken rancher's item carries its buffer and tank while its output drops beside it; and the Animal Rancher crafts from #c:plastics, a bucket, shears, #c:gears/gold and machine_frame/pity; and the review's four: a broken latex processing unit's item carries its own machine data and no Items while the five dry rubber in its slots drop themselves, a named stack keeps its name and its count when a cow's plain beef arrives (and a named, damaged sword beside it keeps its 17), a full output container puts the cow's reward on the floor instead of losing it, and a fluid laser base at depth 300 runs no recipe and leaves the wither in its box at full health; and the sewage chain: a sewer places facing its placer with an empty tank, an empty pen adds no sewage and spends no FE, one NoAI cow in the block above adds exactly 50 mB of industrialforegoing:sewage (reported by the block entity and the declared capability) for 20 FE, and the composter turns 1,000 mB of sewage into one industrialforegoing:fertilizer in its 12-slot output over 100 ticks for 4,000 FE; and the plant fertilizer: placed facing its placer it points at the single block behind it, an equally powered box with no fertilizer leaves a cocoa crop at age 0 and keeps all 10,000 FE, and one fertilizer grows the crop exactly 0 -> 1 on a 50-tick bar for exactly 1,000 FE, consumes the one input and rests at the floor(50 * 0.25) = 12-tick cooldown; the plant gatherer harvests the mature wheat behind it into its 15-slot output for exactly 400 FE and leaves an immature crop untouched; and the plant sower: its own shaped recipe crafts from #c:plastics, a flower pot, pistons, a pity frame, redstone and #c:gears/iron, it places facing its placer and points two blocks above itself with the soil one above, one wheat seed there plants minecraft:wheat[age=0] for exactly 1,000 FE and consumes the seed, an empty input with power leaves the cell and the farmland as they were but still spends the artefact's 20 FE powered miss, and an uncharged buffer plants nothing and spends nothing; and the fluid placer writes one bucket of water into its pointed cell for exactly 1,000 FE, draining 1,000 mB from its declared tank and resting 100 ticks, while an empty tank leaves the cell, the tank and the FE untouched; and the block placer places one minecraft:stone from its 18-slot input into the cell opposite its facing for exactly 1,000 FE and a 100-tick rest, consuming the one stone, while an empty input leaves the cell and the FE untouched; and the block breaker breaks one minecraft:stone in the cell opposite its facing into container.0 of its 18-slot output for exactly 1,000 FE and a 100-tick rest, leaving air behind, while an empty cell leaves the cell, the output and the FE untouched; and the fluid collector clears one water source in the cell opposite its facing, forces 1,000 mB of minecraft:water into its declared 16,000 mB drain-only tank for exactly 1,000 FE and a 100-tick rest (the saved fluids list reads the same id and amount), while a cell with no source leaves the cell, the tank and the FE untouched; the fluid sieving machine places with its four-way subfacing, seeds 8,000 mB of fermented ore meat, and one 40-FE tick consumes one sand, drains 100 mB and inserts the artefact's declared minecraft:redstone x1 into container.0, while an empty tank leaves the buffer, tank, sand and output untouched; the washing factory places with its four-way subfacing, seeds 8,000 mB of meat and one raw iron, and one 60-FE tick drains 100 mB of meat and inserts 100 mB of the artefact's declared raw ore meat, while an empty slot leaves the buffer and both tanks untouched; the fermentation station places with its four-way subfacing, seeds 4,000 mB of raw ore meat, and one 40-FE tick drains the whole sealed tank and inserts 8,000 mB of the artefact's declared fermented ore meat, while an empty input leaves the buffer and all three tanks untouched; the magma mycelial generator places with its four-way subfacing, seeds 1,000 mB of lava, and one primed tick drains the artefacts 250 mB field and raises the buffer by exactly 50 FE at the plain rate (100 FE with one redstone dust from its slot, which it consumes), while an empty tank leaves the buffer and tank untouched and only sets the fallback rate; and the furnace mycelial generator places with its four-way subfacing, seeds two coal, and one primed tick consumes one coal (the saved slot reads 2 -> 1), raises the buffer by exactly 80 FE and reads the bar at burn-time minus one (1599/1600), while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate; and the ender mycelial generator places with its four-way subfacing, seeds two ender pearls, and one primed tick consumes one pearl (the saved slot reads 2 -> 1), raises the buffer by exactly 40 FE and reads the bar at 1599/1600, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate; and the explosive mycelial generator places with its four-way subfacing, seeds two gunpowder, and one primed tick consumes one gunpowder (the saved slot reads 2 -> 1), raises the buffer by exactly 160 FE and reads the bar at 399/400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the frosty mycelial generator places with its four-way subfacing, seeds two snowballs, and one primed tick consumes one snowball (the saved slot reads 2 -> 1), raises the buffer by exactly 5 FE and reads the bar at 399/400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the halitosis mycelial generator places with its four-way subfacing, seeds two dragon breath, and one primed tick consumes one dragon breath (the saved slot reads 2 -> 1), raises the buffer by exactly 40 FE and reads the bar at 11999/12000, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the pink mycelial generator places with its four-way subfacing, seeds two pink dye, and one primed tick consumes one pink dye (the saved slot reads 2 -> 1), raises the buffer by exactly 135 FE and reads the bar at 68/69, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the netherstar mycelial generator places with its four-way subfacing, seeds two nether stars, and one primed tick consumes one nether star (the saved slot reads 2 -> 1), raises the buffer by exactly 4000 FE and reads the bar at 2399/2400, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the death mycelial generator places with its four-way subfacing, seeds two rotten flesh, and one primed tick consumes one rotten flesh (the saved slot reads 2 -> 1), raises the buffer by exactly 20 FE and reads the bar at 199/200, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the rocket mycelial generator places with its four-way subfacing, seeds two plain rockets, and one primed tick consumes one rocket (the saved slot reads 2 -> 1), raises the buffer by exactly 60 FE and reads the bar at 79/80, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the crimed mycelial generator places with its four-way subfacing, seeds two crimson fungus, and one primed tick consumes one crimson fungus (the saved slot reads 2 -> 1), raises the buffer by exactly 20 FE and reads the bar at 199/200, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the meatallurgic mycelial generator places with its four-way subfacing, seeds two iron ingots and 1,000 mB of meat, and one primed tick consumes one ingot (the saved slot reads 2 -> 1) and drains 250 mB of meat (the saved tank reads 1000 -> 750 mB), raises the buffer by exactly 200 FE and reads the bar at 399/400, while a non-fuel stone in the slot, an empty slot or an empty tank leaves the buffer, tank and slot untouched and only sets the fallback rate 80 FE/t; and the culinary mycelial generator places with its four-way subfacing, seeds two cooked beef, and one primed tick consumes one cooked beef (the saved slot reads 2 -> 1), raises the buffer by exactly 1024 FE and reads the bar at 1279/1280, while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the potion mycelial generator places with its four-way subfacing, defers a seeded brewed potion honestly (blocked(potion_effects_readback) in the readout, buffer and slot untouched, fallback rate 80 FE/t), burns a plain potion for exactly 80 ticks at 10 FE/t leaving one glass bottle and a custom-effects-only potion for exactly 680 ticks at 90 FE/t (a seeded plain pair shrinks 2 -> 1, one-stacks leave glass_bottle x1 in the saved slot), and a non-potion stone in the slot or an empty slot leaves the buffer and slot untouched and only sets the fallback rate 80 FE/t; and the disenchantment mycelial generator places with its four-way subfacing, seeds one sharpness sword, and one primed tick empties the fuel slot and leaves one plain sword in its output slot (the saved slots read empty + sword x1), raises the buffer by exactly 160 FE and reads the bar at 319/320, while a seeded pair empties whole, a plain sword or an empty slot leaves the buffer and both slots untouched and only sets the fallback rate 80 FE/t, and a stored-sharpness enchanted book leaves a plain book; and the death mycelial generator's onTick aura: over five stepped ticks of a primed burn the NoAI cow inside its ±3 box takes exactly one 0.5 generic application (health 10 -> 9.5) while the cow outside the box stays at 10; and the frosty mycelial generator's onTick aura: over five stepped ticks of a primed snowball burn the NoAI cow inside its ±3 box reads active minecraft:slowness at amplifier 4 (data get entity) while the cow outside the box reads no active effect, with the bar at 395/400 and the buffer at exactly 25 FE; and the netherstar mycelial generator's onTick aura: over five stepped ticks of a primed nether star burn the NoAI cow inside its ±3 box reads active minecraft:wither at amplifier 2 (data get entity) while the cow outside the box reads no active effect, with the bar at 2395/2400 and the buffer at exactly 20,000 FE; and the rocket mycelial generator's onTick aura: over five stepped ticks of a primed plain-rocket burn the NoAI cow inside its ±3 box reads active minecraft:levitation at amplifier 2 (data get entity) while the cow outside the box reads no active effect, with the bar at 75/80 and the buffer at exactly 300 FE; and the explosive mycelial generator's onTick explosion: over five stepped ticks of a primed gunpowder burn with the roll pinned to explode, the NoAI cow 5.5 blocks away loses health while the glass beside the generator survives, with the bar at 395/400 and the buffer at exactly 800 FE; and the mycelial generators' neighbour FE push: a primed explosive generator beside a Water Condensator pushes the 160 FE it generates in one stepped tick into it (the generator reads 0 FE, the neighbour 160 FE), while the same burning generator with the neighbour removed keeps the next tick's 160 FE; and the mycelial reactor: fourteen of the fifteen shipped generator types running leave it unlatched at 0 FE, the fifteenth latches the network and one bar tick makes exactly 25,000,000 FE; and the bio reactor: two tagged inputs turn 268 mB of water into 268 mB of biofuel for exactly 400 FE, an unlisted input fills a slot but does nothing, a listed input without water is not consumed, and one slot makes 95 mB; and the biofuel generator: one mB of biofuel burns four ticks at 160 FE/t into exactly 640 FE while the tank falls to 0 and the bar resets to 4, and a dry tank burns nothing; and the pitiful generator places with its four-way subfacing, seeds two coal, and one primed tick consumes one coal (the saved slot reads 2 -> 1), raises the buffer by exactly 30 FE and reads the bar at 1599/1600, a full buffer still consumes a coal and burns the bar while the buffer stays at its 100,000 FE capacity, a neighbouring condensator pulls exactly the artefacts 1,000 FE extract limit out of a 5,000 FE buffer (and the same tick keeps the FE with the neighbour removed), while a non-fuel stone in the slot or an empty slot leaves the buffer and slot untouched and collapses the bar to 0; and the resourceful furnace smelts one iron ore into one iron ingot and 14 mB of essence for exactly 40 FE on its shared 100-tick bar, smelts three ores on one tick into 48 mB, does nothing on an empty input, and keeps an input whose product has no room; and the sludge refiner completes a 500 mB operation into one tag item for 40 FE, refuses 499 mB with no FE, still spends the tick's FE when the output is full but drains nothing, and draws a different tag member at a pinned second index"

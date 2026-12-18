@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build ONE launcher game carrying this port (industrialforegoing 0.2.24), for slice 25's
-# in-game leg. `launcher-game.sh build` passes the port directory itself, whose `.horizon/`
+# in-game leg. `gh-slice.sh prepare (hosted)` passes the port directory itself, whose `.horizon/`
 # makes the launcher try to fetch the full SDK runtime tarball (currently unavailable); staging
 # a clean source folder the way `ports/bellsandwhistles/tools/build-game.sh` does lets the
 # launcher reuse the pinned "mod tools kept from an earlier build".

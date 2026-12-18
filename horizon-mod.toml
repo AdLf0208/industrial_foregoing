@@ -1,6 +1,6 @@
 id = "industrialforegoing"
 name = "Industrial Foregoing"
-version = "0.2.39"
+version = "0.2.52"
 description = """A port of Industrial Foregoing for Horizon: the Water Condensator, a machine that condenses water out
 of the water source blocks beside it, for Forge Energy. Its 10,000 FE buffer feeds a 16,000 mB drain-only
 water tank through a bar that counts down each tick: two or more sources beside it give 100 mB a source for
@@ -63,8 +63,41 @@ six-way machine with a fill-only 8,000 mB tank of `industrialforegoing:fermented
 slots, a one-slot output and a 10,000 FE buffer whose bar **rises** to 100 at 40 FE a tick; a finished
 bar consumes one sand, drains 100 mB and inserts the dust the artefact declares from its fluid's tag
 (here the package's `c:dusts/redstone` → one `minecraft:redstone`). An empty tank, no sand, a full
-output or an uncharged buffer leaves everything untouched. The rest of the mod (the generators,
-conveyors and the other machines) is not ported yet."""
+output or an uncharged buffer leaves everything untouched. The Death Mycelial Generator's onTick
+damage aura ships too: every fifth tick while it burns (smart gate passing), it hurts every living
+entity in its ±3 box for 0.5 generic damage. The Frosty Mycelial Generator's onTick
+slowness aura ships too: every fifth tick while it burns (smart gate passing), it applies
+slowness (10 ticks, amplifier 4) to every living entity in its ±3 box. The Netherstar
+Mycelial Generator's onTick wither aura ships too: every fifth tick while it burns (smart
+gate passing), it applies wither (10 ticks, amplifier 2) to every living entity in its ±3
+box. The Rocket Mycelial Generator's onTick levitation aura ships too: every fifth tick
+while it burns (smart gate passing), it applies levitation (10 ticks, amplifier 2) to
+every living entity in its ±3 box. The Explosive Mycelial Generator's onTick explosion
+ships too: every fifth tick while it burns (smart gate passing), a 50% roll explodes at
+its own coordinates with radius 3, no fire, blocks spared and entities damaged. Every
+mycelial generator also pushes its FE buffer into each neighbouring energy machine every
+tick (up to 100,000 FE a side), as Titanium's GeneratorTile does. The Mycelial Reactor ships
+with them: a 100,000,000 FE buffer that makes 25,000,000 FE a tick while its mycelial network
+has one running instance of every generator type this package ships (each generator records
+itself every fifth tick, and the reactor consumes the network), pushing its buffer to its
+neighbours like the generators. The BioReactor ships too: nine input slots fed by seven item
+tags (its own `industrialforegoing:bioreactor` plus crops, dyes, skulls, mushrooms, seeds and
+saplings), a fill-only 16,000 mB water tank, a drain-only 16,000 mB biofuel tank and a 10,000 FE
+buffer whose 100-tick bar spends 400 FE to turn `((slots - 1) * 40 + 93) * slots + 2` mB of water
+into biofuel, shrinking every filled slot by one. The Biofuel Generator ships beside it: a
+fill-only 4,000 mB biofuel tank, an extract-only 1,000,000 FE buffer it pushes to its
+neighbours, and a 100-tick bar whose start burns 1 mB for four ticks at 160 FE (640 FE a mB).
+The Pitiful Generator ships too: one fuel slot taking any furnace fuel, a bar burning for the
+item's smelting burn time at 30 FE a tick into a 100,000 FE buffer that pushes up to 1,000 FE a
+tick to its neighbours, and (unlike the mycelial generators) no smart gate, so it burns even at
+a full buffer. The Resourceful Furnace ships beside it: three one-item input slots, three output slots, a
+drain-only 16,000 mB essence tank and a 10,000 FE buffer on one shared 100-tick bar at 40 FE a
+tick, running the level's own smelting recipes and adding 20 mB of essence a point of
+experience. The Sludge Refiner ships beside it: a fill-only 8,000 mB sludge tank, a
+15-slot output container and a 10,000 FE buffer at 40 FE a tick on the shared 100-tick
+bar, completing only with 500 mB of sludge to draw one item from the
+`industrialforegoing:sludge` tag, drain exactly 500 mB and insert it when the output has
+room. The rest of the mod (the generators, conveyors and the other machines) is not ported yet."""
 authors = ["Buuz135", "AdLf0208"]
 # A native mod: Rust in src/, compiled by the launcher against the game build [native] pins, beside the
 # content this one also carries (assets/industrialforegoing, data/industrialforegoing). The id is the

@@ -118,6 +118,9 @@ impl BlockEntityPart for DisenchantPart {
     /// One server tick: read the buffer, bar and both slots, run the pure burn, and when a
     /// burn started empty slot 0 whole and put the disenchanted plain item in slot 1.
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        // Titanium's `GeneratorTile.serverTick` push: the six neighbours are served after
+        // this level's tick, when the generator is back in the world (see `queue_energy_push`).
+        crate::queue_energy_push(host.dimension(), event.pos, EXTRACTING_FE);
         let entity = &mut *event.entity;
         if entity.items.len() < INPUT_SLOTS {
             entity.items.resize(INPUT_SLOTS, None);
@@ -129,6 +132,9 @@ impl BlockEntityPart for DisenchantPart {
             read_opt_int(&entity.nbt, KEY_RATE),
         );
         let (fuel, output_book, output_empty) = fuel_state(host, &entity.items);
+        if machine.progress != 0 && machine.has_room() {
+            crate::reactornet::note_running(host, event.pos, "disenchantment");
+        }
         if let Step::Generating(Some(burn)) = machine.tick(fuel, output_book, output_empty)
             && burn.consumed
         {
@@ -204,17 +210,58 @@ fn effective_entries(
         crate::disenchant::ENCHANTMENTS_COMPONENT
     };
     let patch = stack.components().map(|components| components.as_nbt());
-    if let Some(patch) = patch {
+    let raw = if let Some(patch) = patch {
         let removed = format!("!{component}");
         if patch.contains_key(&removed.as_str().into()) {
             return Vec::new();
         }
-        if let Some(tag) = patch.get(&component.into()) {
-            return enchantment_entries(tag);
+        match patch.get(&component.into()) {
+            Some(tag) => enchantment_entries(tag),
+            None => host
+                .item_default_component(stack.item(), component)
+                .map_or_else(Vec::new, |default| enchantment_entries(&default)),
         }
-    }
-    host.item_default_component(stack.item(), component)
-        .map_or_else(Vec::new, |default| enchantment_entries(&default))
+    } else {
+        host.item_default_component(stack.item(), component)
+            .map_or_else(Vec::new, |default| enchantment_entries(&default))
+    };
+    raw.into_iter()
+        .map(|entry| crate::disenchant::EnchantmentData {
+            definition: definition_of(host, &entry.id),
+            ..entry
+        })
+        .collect()
+}
+
+/// One entry's definition row, read at runtime from its own data file in
+/// the selected server-data stack (`<ns>:enchantment/<path>.json` — the
+/// winning bytes `ResourceManager.getResource` answers for server data,
+/// datapacks over the game's files). A bare id reads as `minecraft:`. Any
+/// unreadable or unparseable file leaves the entry without a definition,
+/// so it contributes to neither sum — never a faked row.
+fn definition_of(
+    host: &dyn Host,
+    enchantment_id: &str,
+) -> Option<crate::disenchant::EnchantmentDef> {
+    let (namespace, path) = match enchantment_id.split_once(':') {
+        Some((namespace, path)) => (namespace, path),
+        None => ("minecraft", enchantment_id),
+    };
+    let resource_id = format!("{namespace}:enchantment/{path}.json");
+    let identifier = mod_api::Identifier::parse(&resource_id).ok()?;
+    let bytes = host.resource(mod_api::PackType::ServerData, &identifier)?;
+    definition_from_json(&bytes)
+}
+
+/// An enchantment data file's bytes as its definition row: the `weight`
+/// and `max_level` fields, both required integers. Anything else — not
+/// JSON, a missing field, a non-integer — is no definition.
+fn definition_from_json(bytes: &[u8]) -> Option<crate::disenchant::EnchantmentDef> {
+    let value: mod_api::serde_json::Value = mod_api::serde_json::from_slice(bytes).ok()?;
+    Some(crate::disenchant::EnchantmentDef {
+        weight: i32::try_from(value.get("weight")?.as_i64()?).ok()?,
+        max_level: i32::try_from(value.get("max_level")?.as_i64()?).ok()?,
+    })
 }
 
 /// An enchantments component tag as entries: the flat id -> level map the
@@ -233,6 +280,7 @@ fn enchantment_entries(tag: &Tag) -> Vec<crate::disenchant::EnchantmentData> {
             int(Some(value)).map(|level| crate::disenchant::EnchantmentData {
                 id: id.to_string_lossy(),
                 level,
+                definition: None,
             })
         })
         .collect()
@@ -454,10 +502,12 @@ mod tests {
                 crate::disenchant::EnchantmentData {
                     id: "minecraft:sharpness".to_owned(),
                     level: 5,
+                    definition: None,
                 },
                 crate::disenchant::EnchantmentData {
                     id: "minecraft:unbreaking".to_owned(),
                     level: 3,
+                    definition: None,
                 },
             ]
         );
@@ -470,9 +520,33 @@ mod tests {
             vec![crate::disenchant::EnchantmentData {
                 id: "minecraft:mending".to_owned(),
                 level: 1,
+                definition: None,
             }]
         );
         assert!(enchantment_entries(&Tag::Int(8)).is_empty());
         assert!(enchantment_entries(&Tag::Compound(Compound::new())).is_empty());
+    }
+
+    #[test]
+    fn a_definition_file_reads_its_weight_and_max_level() {
+        // Synthetic data-file bytes (invented numbers, not a vanilla row):
+        // both fields are required integers at the top level.
+        assert_eq!(
+            definition_from_json(
+                br#"{"description":{"translate":"example.synthetic"},"weight":6,"max_level":4}"#
+            ),
+            Some(crate::disenchant::EnchantmentDef {
+                weight: 6,
+                max_level: 4,
+            })
+        );
+        assert_eq!(definition_from_json(br#"{"weight":6}"#), None);
+        assert_eq!(definition_from_json(br#"{"max_level":4}"#), None);
+        assert_eq!(
+            definition_from_json(br#"{"weight":"6","max_level":4}"#),
+            None
+        );
+        assert_eq!(definition_from_json(b"not json"), None);
+        assert_eq!(definition_from_json(b""), None);
     }
 }

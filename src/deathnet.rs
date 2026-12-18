@@ -114,6 +114,9 @@ impl BlockEntityPart for DeathPart {
     /// One server tick: read the buffer, bar and slot, run the pure burn, shrink the slot
     /// when a burn started, and write the state back.
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        // Titanium's `GeneratorTile.serverTick` push: the six neighbours are served after
+        // this level's tick, when the generator is back in the world (see `queue_energy_push`).
+        crate::queue_energy_push(host.dimension(), event.pos, EXTRACTING_FE);
         let entity = &mut *event.entity;
         if entity.items.len() < INPUT_SLOTS {
             entity.items.resize(INPUT_SLOTS, None);
@@ -125,6 +128,17 @@ impl BlockEntityPart for DeathPart {
             read_opt_int(&entity.nbt, KEY_RATE),
         );
         let fuel = fuel_of(host, entity.items[0].as_ref());
+        // `DeathGeneratorType.onTick` (deviation 129, slice 43): due judged on
+        // the pre-tick bar — burning or able to start, smart gate passing —
+        // every fifth game tick. The hurt itself runs after the write-back.
+        let aura_due = {
+            let level = host.level(host.dimension());
+            let time = level.as_ref().and_then(|level| level.game_time(&*host));
+            time.is_some_and(|t| machine.aura_due(fuel, t))
+        };
+        if machine.progress != 0 && machine.has_room() {
+            crate::reactornet::note_running(host, event.pos, "death");
+        }
         if let Step::Generating(Some(burn)) = machine.tick(fuel)
             && burn.consumed
             && let Some(stack) = entity.items[0].take()
@@ -137,6 +151,37 @@ impl BlockEntityPart for DeathPart {
         write_int(&mut entity.nbt, KEY_PROGRESS, machine.progress);
         write_int(&mut entity.nbt, KEY_MAX_PROGRESS, machine.max_progress);
         write_int(&mut entity.nbt, KEY_RATE, machine.rate);
+        if aura_due {
+            hurt_aura(host, event.pos);
+        }
+    }
+}
+
+/// `DeathGeneratorType.onTick`: 0.5 generic damage to every living entity in
+/// the ±3 box. `hurt` itself is the damage filter (invulnerability frames),
+/// as upstream's `LivingEntity.hurt` call is.
+fn hurt_aura(host: &mut dyn ServerHost, pos: [i32; 3]) {
+    let Some(level) = host.level(host.dimension()) else {
+        return;
+    };
+    let (min, max) = crate::death::aura_box(pos);
+    let Some(entities) = level.entities_in(&*host, min, max) else {
+        return;
+    };
+    for entity in entities {
+        let Some(living) = host.living(entity) else {
+            continue;
+        };
+        if !living.alive(&*host).unwrap_or(false) {
+            continue;
+        }
+        let _ = entity.hurt(
+            host,
+            "minecraft:generic",
+            crate::death::AURA_DAMAGE,
+            None,
+            None,
+        );
     }
 }
 

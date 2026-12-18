@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "minecraft:bucket",
+    "G": "#c:gears/iron",
+    "L": "minecraft:furnace",
+    "M": "#industrialforegoing:machine_frame/pity",
+    "P": "#c:plastics",
+    "R": "#c:gears/gold"
+  },
+  "pattern": [
+    "PBP",
+    "LML",
+    "GRG"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:sludge_refiner"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -116,6 +116,9 @@ impl BlockEntityPart for PotionPart {
     /// One server tick: read the buffer, bar and slot, run the pure burn, take the potion
     /// when a burn started (a glass bottle for a one-stack, a shrink above), and write back.
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        // Titanium's `GeneratorTile.serverTick` push: the six neighbours are served after
+        // this level's tick, when the generator is back in the world (see `queue_energy_push`).
+        crate::queue_energy_push(host.dimension(), event.pos, EXTRACTING_FE);
         let entity = &mut *event.entity;
         if entity.items.len() < INPUT_SLOTS {
             entity.items.resize(INPUT_SLOTS, None);
@@ -128,6 +131,9 @@ impl BlockEntityPart for PotionPart {
         );
         let fuel = fuel_of(host, entity.items[0].as_ref());
         let slot_count = entity.items[0].as_ref().map_or(0, ItemStack::count);
+        if machine.progress != 0 && machine.has_room() {
+            crate::reactornet::note_running(host, event.pos, "potion");
+        }
         if let Step::Generating(Some(burn)) = machine.tick(fuel, slot_count)
             && burn.consumed
             && let Some(stack) = entity.items[0].take()
@@ -385,9 +391,42 @@ pub(crate) fn readout(host: &mut dyn ServerHost, pos: [i32; 3]) -> String {
         .and_then(|level| level.game_time(host))
         .unwrap_or(0);
     let input_item = crate::fluidsievingnet::saved_slot(&data, 0);
+    let brewed = if saved_brewed(&data) {
+        crate::potion::BREWED_BLOCKED
+    } else {
+        "none"
+    };
     format!(
-        "Potion Generator at {pos:?}: {energy}/{CAPACITY_FE} FE, progress {progress}/{max_progress}, rate {rate} FE/t, facing {facing}, input {input_item}, t={time}"
+        "Potion Generator at {pos:?}: {energy}/{CAPACITY_FE} FE, progress {progress}/{max_progress}, rate {rate} FE/t, facing {facing}, input {input_item}, brewed {brewed}, t={time}"
     )
+}
+
+/// Whether slot 0's saved stack carries a brewed potion
+/// (`components["minecraft:potion_contents"].potion`): the deferred part
+/// `blocked(potion_effects_readback)` reports in the readout. Plain and
+/// custom-effects-only stacks, and an empty slot, are not brewed.
+fn saved_brewed(data: &Compound) -> bool {
+    let Some(Tag::List(entries)) = data.get(&"Items".into()) else {
+        return false;
+    };
+    for entry in entries {
+        let Tag::Compound(item) = entry else {
+            continue;
+        };
+        if !matches!(item.get(&"Slot".into()), Some(Tag::Byte(slot)) if *slot == 0) {
+            continue;
+        }
+        let Some(Tag::Compound(components)) = item.get(&"components".into()) else {
+            return false;
+        };
+        let Some(Tag::Compound(contents)) =
+            components.get(&crate::potion::POTION_CONTENTS_COMPONENT.into())
+        else {
+            return false;
+        };
+        return matches!(contents.get(&"potion".into()), Some(Tag::String(_)));
+    }
+    false
 }
 
 #[cfg(test)]
@@ -472,5 +511,34 @@ mod tests {
                 custom_effects: Vec::new(),
             })
         );
+    }
+
+    #[test]
+    fn a_saved_brewed_stack_is_the_deferred_one() {
+        // Slot 0 carrying components.potion_contents.potion is brewed;
+        // the same stack without the potion key (custom effects only), a
+        // plain stack and no Items at all are not.
+        fn saved(contents: Option<Compound>) -> Compound {
+            let mut item = Compound::new();
+            item.insert("Slot".into(), Tag::Byte(0));
+            item.insert("id".into(), Tag::String("minecraft:potion".into()));
+            if let Some(contents) = contents {
+                let mut components = Compound::new();
+                components.insert(
+                    crate::potion::POTION_CONTENTS_COMPONENT.into(),
+                    Tag::Compound(contents),
+                );
+                item.insert("components".into(), Tag::Compound(components));
+            }
+            let mut data = Compound::new();
+            data.insert("Items".into(), Tag::List(vec![Tag::Compound(item)]));
+            data
+        }
+        let mut brewed = Compound::new();
+        brewed.insert("potion".into(), Tag::String("example:brew".into()));
+        assert!(saved_brewed(&saved(Some(brewed))));
+        assert!(!saved_brewed(&saved(Some(Compound::new()))));
+        assert!(!saved_brewed(&saved(None)));
+        assert!(!saved_brewed(&Compound::new()));
     }
 }

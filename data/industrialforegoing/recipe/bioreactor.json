@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "minecraft:brick",
+    "D": "#c:gears/diamond",
+    "M": "#industrialforegoing:machine_frame/pity",
+    "P": "#c:plastics",
+    "R": "minecraft:sugar",
+    "S": "#c:slimeballs"
+  },
+  "pattern": [
+    "PDP",
+    "SMS",
+    "ARA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:bioreactor"
+  },
+  "type": "minecraft:crafting_shaped"
+}
