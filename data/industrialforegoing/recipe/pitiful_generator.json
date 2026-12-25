@@ -1,0 +1,20 @@
+{
+  "category": "misc",
+  "key": {
+    "d": "#c:ingots/gold",
+    "f": "minecraft:furnace",
+    "g": "minecraft:iron_bars",
+    "m": "#industrialforegoing:machine_frame/pity",
+    "p": "minecraft:cobblestone"
+  },
+  "pattern": [
+    "pdp",
+    "gmg",
+    "pfp"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:pitiful_generator"
+  },
+  "type": "minecraft:crafting_shaped"
+}

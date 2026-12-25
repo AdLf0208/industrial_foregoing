@@ -118,7 +118,7 @@ impl BlockPart for MeatallurgicPart {
         let faced = level.state_with_property(
             event.state,
             SUBFACING,
-            subfacing_for_yaw(event.context.yaw),
+            crate::placement_facing(event.context)?,
         )?;
         Some(Some(faced))
     }
@@ -133,6 +133,9 @@ impl BlockEntityPart for MeatallurgicPart {
     /// One server tick: read the tank, buffer, bar and slot, run the pure burn, shrink the slot
     /// when a burn started, and write the state back.
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        // Titanium's `GeneratorTile.serverTick` push: the six neighbours are served after
+        // this level's tick, when the generator is back in the world (see `queue_energy_push`).
+        crate::queue_energy_push(host.dimension(), event.pos, EXTRACTING_FE);
         let entity = &mut *event.entity;
         if entity.items.len() < INPUT_SLOTS {
             entity.items.resize(INPUT_SLOTS, None);
@@ -147,6 +150,9 @@ impl BlockEntityPart for MeatallurgicPart {
         let has_ingot = entity.items[0]
             .as_ref()
             .is_some_and(|stack| is_ingot(host, stack));
+        if machine.progress != 0 && machine.has_room() {
+            crate::reactornet::note_running(host, event.pos, "meatallurgic");
+        }
         if let Step::Generating(Some(burn)) = machine.tick(has_ingot)
             && burn.ingot_used
             && let Some(stack) = entity.items[0].take()

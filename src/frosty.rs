@@ -63,6 +63,16 @@ pub const SNOWBALL_ID: &str = "minecraft:snowball";
 pub const SNOW_BLOCK_ID: &str = "minecraft:snow_block";
 /// The slot predicate's snow (`Items.SNOW`, the snow layer's item).
 pub const SNOW_ID: &str = "minecraft:snow";
+/// `FrostyGeneratorType.onTick`: `MobEffects.MOVEMENT_SLOWDOWN` (slowness).
+pub const SLOWNESS_ID: &str = "minecraft:slowness";
+/// `FrostyGeneratorType.onTick`: the slowness duration (`MobEffectInstance(..., 10, 4)`).
+pub const AURA_DURATION: i32 = 10;
+/// `FrostyGeneratorType.onTick`: the slowness amplifier (`MobEffectInstance(..., 10, 4)`).
+pub const AURA_AMPLIFIER: i32 = 4;
+/// `FrostyGeneratorType.onTick`'s ±3 box half-extent (blocks).
+pub const AURA_RADIUS: i32 = 3;
+/// `MycelialGeneratorTile`: `onTick` runs every fifth game tick.
+pub const AURA_PERIOD_TICKS: i64 = 5;
 
 /// One fuel item's `calculate` pair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -105,6 +115,26 @@ pub fn fuel_for(item_id: &str) -> Option<Fuel> {
         }),
         _ => None,
     }
+}
+
+/// `FrostyGeneratorType.onTick`'s ±3 box around the generator block, as a
+/// half-open query range: blocks `pos - 3 ..= pos + 3` on every axis.
+#[must_use]
+pub fn aura_box(pos: [i32; 3]) -> ([f64; 3], [f64; 3]) {
+    let lo = f64::from(AURA_RADIUS);
+    let hi = lo + 1.0;
+    (
+        [
+            f64::from(pos[0]) - lo,
+            f64::from(pos[1]) - lo,
+            f64::from(pos[2]) - lo,
+        ],
+        [
+            f64::from(pos[0]) + hi,
+            f64::from(pos[1]) + hi,
+            f64::from(pos[2]) + hi,
+        ],
+    )
 }
 
 /// What starting one burn consumed and set (`getTimeAndPowerGeneration`'s pair).
@@ -212,6 +242,15 @@ impl Machine {
             self.progress = self.max_progress;
         }
         Step::Idle
+    }
+
+    /// Whether `FrostyGeneratorType.onTick` runs this tick: every fifth game
+    /// tick, while the smart gate passes and the bar is burning or can start.
+    #[must_use]
+    pub fn aura_due(&self, fuel: Option<Fuel>, game_time: i64) -> bool {
+        game_time % AURA_PERIOD_TICKS == 0
+            && self.has_room()
+            && (self.progress > 0 || Self::can_start(fuel))
     }
 
     /// `consumeFuel` for the frosty type: take the fuel item, set the bar to its row.
@@ -493,6 +532,64 @@ mod tests {
             Machine::from_saved(CAPACITY_FE, Some(100), Some(100), Some(SNOWBALL_RATE));
         assert_eq!(machine.tick(Some(SNOWBALL)), Step::Idle);
         assert_eq!(machine.progress, 100);
+    }
+
+    #[test]
+    fn the_aura_constants_are_the_artefacts_own_fields() {
+        assert_eq!(SLOWNESS_ID, "minecraft:slowness");
+        assert_eq!(AURA_DURATION, 10);
+        assert_eq!(AURA_AMPLIFIER, 4);
+        assert_eq!(AURA_RADIUS, 3);
+        assert_eq!(AURA_PERIOD_TICKS, 5);
+    }
+
+    #[test]
+    fn the_aura_is_due_only_every_fifth_tick_while_burning() {
+        // `onTick` is called from every fifth game tick while the smart gate
+        // passes and the bar is burning or can start (MycelialGeneratorTile:144).
+        let machine =
+            Machine::from_saved(0, Some(399), Some(SNOWBALL_DURATION), Some(SNOWBALL_RATE));
+        assert!(machine.aura_due(Some(SNOWBALL), 100));
+        assert!(machine.aura_due(Some(SNOWBALL), 105));
+        assert!(!machine.aura_due(Some(SNOWBALL), 101));
+        assert!(!machine.aura_due(Some(SNOWBALL), 104));
+        assert!(machine.aura_due(Some(SNOWBALL), 0));
+    }
+
+    #[test]
+    fn the_aura_is_not_due_when_idle_without_fuel_or_when_the_buffer_is_full() {
+        let idle = Machine::from_saved(0, Some(0), Some(0), Some(RATE_FALLBACK));
+        assert!(
+            !idle.aura_due(None, 100),
+            "no burn and no fuel to start one"
+        );
+        let full = Machine::from_saved(
+            CAPACITY_FE - 4,
+            Some(399),
+            Some(SNOWBALL_DURATION),
+            Some(SNOWBALL_RATE),
+        );
+        assert!(!full.has_room());
+        assert!(
+            !full.aura_due(Some(SNOWBALL), 100),
+            "the smart gate pauses the aura too"
+        );
+    }
+
+    #[test]
+    fn the_aura_is_due_on_the_can_start_reset_tick() {
+        // An untouched bar (progress 0 of 100) with fuel present can start:
+        // upstream's onTick runs while the bar can start, not only mid-burn.
+        let machine = Machine::from_saved(0, Some(0), Some(BAR_MAX_INITIAL), Some(RATE_INITIAL));
+        assert!(machine.aura_due(Some(SNOWBALL), 100));
+        assert!(!machine.aura_due(Some(SNOWBALL), 101));
+    }
+
+    #[test]
+    fn the_aura_box_is_the_blocks_pm3_cube() {
+        let (min, max) = aura_box([476, 101, 0]);
+        assert_eq!(min, [473.0, 98.0, -3.0]);
+        assert_eq!(max, [480.0, 105.0, 4.0]);
     }
 
     #[test]

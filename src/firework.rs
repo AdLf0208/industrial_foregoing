@@ -36,6 +36,16 @@ pub const SLOT_SIZE: i32 = 64;
 pub const ROCKET_ID: &str = "minecraft:firework_rocket";
 /// The slot predicate's component (`DataComponents.FIREWORKS`).
 pub const FIREWORKS_COMPONENT: &str = "minecraft:fireworks";
+/// `FireworkGeneratorType.onTick`: `MobEffects.LEVITATION`.
+pub const LEVITATION_ID: &str = "minecraft:levitation";
+/// `FireworkGeneratorType.onTick`: the levitation duration (`MobEffectInstance(..., 10, 2)`).
+pub const AURA_DURATION: i32 = 10;
+/// `FireworkGeneratorType.onTick`: the levitation amplifier (`MobEffectInstance(..., 10, 2)`).
+pub const AURA_AMPLIFIER: i32 = 2;
+/// `FireworkGeneratorType.onTick`'s ±3 box half-extent (blocks).
+pub const AURA_RADIUS: i32 = 3;
+/// `MycelialGeneratorTile`: `onTick` runs every fifth game tick.
+pub const AURA_PERIOD_TICKS: i64 = 5;
 
 /// One explosion of the fireworks component, as `calculate` reads it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +158,26 @@ pub fn fuel_for(data: Option<&FireworksData>) -> Option<Fuel> {
     data.map(calculate)
 }
 
+/// `FireworkGeneratorType.onTick`'s ±3 box around the generator block, as a
+/// half-open query range: blocks `pos - 3 ..= pos + 3` on every axis.
+#[must_use]
+pub fn aura_box(pos: [i32; 3]) -> ([f64; 3], [f64; 3]) {
+    let lo = f64::from(AURA_RADIUS);
+    let hi = lo + 1.0;
+    (
+        [
+            f64::from(pos[0]) - lo,
+            f64::from(pos[1]) - lo,
+            f64::from(pos[2]) - lo,
+        ],
+        [
+            f64::from(pos[0]) + hi,
+            f64::from(pos[1]) + hi,
+            f64::from(pos[2]) + hi,
+        ],
+    )
+}
+
 /// What starting one burn consumed and set (`getTimeAndPowerGeneration`'s pair).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Burn {
@@ -254,6 +284,15 @@ impl Machine {
             self.progress = self.max_progress;
         }
         Step::Idle
+    }
+
+    /// Whether `FireworkGeneratorType.onTick` runs this tick: every fifth
+    /// game tick, while the smart gate passes and the bar is burning or can start.
+    #[must_use]
+    pub fn aura_due(&self, fuel: Option<Fuel>, game_time: i64) -> bool {
+        game_time % AURA_PERIOD_TICKS == 0
+            && self.has_room()
+            && (self.progress > 0 || Self::can_start(fuel))
     }
 
     /// `consumeFuel` for the rocket type: take the rocket, set the bar to its row.
@@ -600,5 +639,59 @@ mod tests {
             Step::Generating(None)
         );
         assert_eq!(machine.energy, CAPACITY_FE);
+    }
+
+    #[test]
+    fn the_aura_constants_are_the_artefacts_own_fields() {
+        assert_eq!(LEVITATION_ID, "minecraft:levitation");
+        assert_eq!(AURA_DURATION, 10);
+        assert_eq!(AURA_AMPLIFIER, 2);
+        assert_eq!(AURA_RADIUS, 3);
+        assert_eq!(AURA_PERIOD_TICKS, 5);
+    }
+
+    #[test]
+    fn the_aura_is_due_only_every_fifth_tick_while_burning() {
+        // `onTick` is called from every fifth game tick while the smart gate
+        // passes and the bar is burning or can start (MycelialGeneratorTile:144).
+        let machine = Machine::from_saved(0, Some(79), Some(80), Some(60));
+        let rocket = fuel_for(Some(&plain()));
+        assert!(machine.aura_due(rocket, 100));
+        assert!(machine.aura_due(rocket, 105));
+        assert!(!machine.aura_due(rocket, 101));
+        assert!(!machine.aura_due(rocket, 104));
+        assert!(machine.aura_due(rocket, 0));
+    }
+
+    #[test]
+    fn the_aura_is_not_due_when_idle_without_fuel_or_when_the_buffer_is_full() {
+        let idle = Machine::from_saved(0, Some(0), Some(0), Some(RATE_FALLBACK));
+        assert!(
+            !idle.aura_due(None, 100),
+            "no burn and no fuel to start one"
+        );
+        let full = Machine::from_saved(CAPACITY_FE - 4, Some(79), Some(80), Some(60));
+        assert!(!full.has_room());
+        assert!(
+            !full.aura_due(fuel_for(Some(&plain())), 100),
+            "the smart gate pauses the aura too"
+        );
+    }
+
+    #[test]
+    fn the_aura_is_due_on_the_can_start_reset_tick() {
+        // An untouched bar (progress 0 of 100) with fuel present can start:
+        // upstream's onTick runs while the bar can start, not only mid-burn.
+        let machine = Machine::from_saved(0, Some(0), Some(BAR_MAX_INITIAL), Some(RATE_INITIAL));
+        let rocket = fuel_for(Some(&plain()));
+        assert!(machine.aura_due(rocket, 100));
+        assert!(!machine.aura_due(rocket, 101));
+    }
+
+    #[test]
+    fn the_aura_box_is_the_blocks_pm3_cube() {
+        let (min, max) = aura_box([540, 101, 0]);
+        assert_eq!(min, [537.0, 98.0, -3.0]);
+        assert_eq!(max, [544.0, 105.0, 4.0]);
     }
 }

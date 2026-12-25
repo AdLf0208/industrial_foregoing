@@ -19,7 +19,7 @@ PATTERN = re.compile(
     r"progress (?P<progress>-?\d+)/(?P<bar>-?\d+), "
     r"rate (?P<rate>-?\d+) FE/t, "
     r"facing (?P<facing>\S+), "
-    r"input (?P<input>\S+), t=(?P<t>-?\d+)$"
+    r"input (?P<input>\S+), brewed (?P<brewed>\S+), t=(?P<t>-?\d+)$"
 )
 
 

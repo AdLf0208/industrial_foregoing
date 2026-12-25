@@ -1,0 +1,22 @@
+{
+  "type": "industrialforegoing:dissolution_chamber",
+  "input": [
+    "#c:plastics",
+    "#industrialforegoing:machine_frame/supreme",
+    "#c:plastics",
+    "minecraft:netherite_ingot",
+    "minecraft:netherite_ingot",
+    "#c:gears/diamond",
+    "minecraft:nether_star",
+    "#c:gears/diamond"
+  ],
+  "inputFluid": {
+    "amount": 500,
+    "fluid": "industrialforegoing:ether_gas"
+  },
+  "output": {
+    "count": 1,
+    "id": "industrialforegoing:mycelial_reactor"
+  },
+  "processingTime": 600
+}

@@ -94,7 +94,7 @@ impl BlockPart for FermentationPart {
         let faced = level.state_with_property(
             event.state,
             SUBFACING,
-            subfacing_for_yaw(event.context.yaw),
+            crate::placement_facing(event.context)?,
         )?;
         Some(Some(faced))
     }

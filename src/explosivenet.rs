@@ -9,11 +9,13 @@
 //! `ExplosiveGeneratorType` shrinks by one). The pure arithmetic lives in [`crate::explosive`];
 //! `src/runtime.rs` is untouched.
 
-use std::sync::OnceLock;
+use std::collections::BTreeMap;
+use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
-    self, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, Compound, Host,
-    ItemKey, ItemPart, ItemStack, ModContainer, ModEnergyBuffer, OnBlockPlacedByEvent, Registrar,
+    self, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, Compound,
+    ExplosionCalculator, ExplosionInteraction, ExplosionSettings, Host, ItemKey, ItemPart,
+    ItemStack, ModContainer, ModEnergyBuffer, OnBlockPlacedByEvent, RandomSource, Registrar,
     ServerHost, StateForPlacementEvent, Tag,
 };
 
@@ -35,6 +37,10 @@ const KEY_RATE: &str = "rate";
 
 static KIND: OnceLock<mod_api::BlockEntityTypeKey> = OnceLock::new();
 static ITEM: OnceLock<ItemKey> = OnceLock::new();
+
+/// The explosion rolls `/industrialforegoing roll` pinned, one per position, spent by the next
+/// due roll. Keyed by dimension and position like the fluid extractor's pinned rolls.
+static PINNED_ROLLS: Mutex<BTreeMap<([i32; 3], &'static str), bool>> = Mutex::new(BTreeMap::new());
 
 /// Declare the block entity type, its extract-only 100,000 FE buffer, its one-slot container,
 /// the four-way placement Part and the tick. SLOT-only tier: no tank is declared.
@@ -99,7 +105,7 @@ impl BlockPart for ExplosivePart {
         let faced = level.state_with_property(
             event.state,
             SUBFACING,
-            subfacing_for_yaw(event.context.yaw),
+            crate::placement_facing(event.context)?,
         )?;
         Some(Some(faced))
     }
@@ -114,6 +120,9 @@ impl BlockEntityPart for ExplosivePart {
     /// One server tick: read the buffer, bar and slot, run the pure burn, shrink the slot
     /// when a burn started, and write the state back.
     fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
+        // Titanium's `GeneratorTile.serverTick` push: the six neighbours are served after
+        // this level's tick, when the generator is back in the world (see `queue_energy_push`).
+        crate::queue_energy_push(host.dimension(), event.pos, EXTRACTING_FE);
         let entity = &mut *event.entity;
         if entity.items.len() < INPUT_SLOTS {
             entity.items.resize(INPUT_SLOTS, None);
@@ -125,6 +134,17 @@ impl BlockEntityPart for ExplosivePart {
             read_opt_int(&entity.nbt, KEY_RATE),
         );
         let fuel = fuel_of(host, entity.items[0].as_ref());
+        // `ExplosiveGeneratorType.onTick` (deviation 115, slice 48): due judged
+        // on the pre-tick bar — burning or able to start, smart gate passing —
+        // every fifth game tick. The blast itself runs after the write-back.
+        let explosion_due = {
+            let level = host.level(host.dimension());
+            let time = level.as_ref().and_then(|level| level.game_time(&*host));
+            time.is_some_and(|t| machine.explosion_due(fuel, t))
+        };
+        if machine.progress != 0 && machine.has_room() {
+            crate::reactornet::note_running(host, event.pos, "explosive");
+        }
         if let Step::Generating(Some(burn)) = machine.tick(fuel)
             && burn.consumed
             && let Some(stack) = entity.items[0].take()
@@ -137,6 +157,76 @@ impl BlockEntityPart for ExplosivePart {
         write_int(&mut entity.nbt, KEY_PROGRESS, machine.progress);
         write_int(&mut entity.nbt, KEY_MAX_PROGRESS, machine.max_progress);
         write_int(&mut entity.nbt, KEY_RATE, machine.rate);
+        if explosion_due {
+            let dimension = host.dimension();
+            if next_roll(host, dimension, event.pos) {
+                explode(host, event.pos);
+            }
+        }
+    }
+}
+
+/// `ExplosiveGeneratorType.onTick`'s 50 % roll: the one `/industrialforegoing roll` pinned,
+/// else `level.random.nextBoolean()` from the level's own stream (`with_random` keeps it in the
+/// level after the draw). A level the handle cannot reach draws no explosion (`false`).
+fn next_roll(host: &mut dyn ServerHost, dimension: &'static str, pos: [i32; 3]) -> bool {
+    if let Some(explode) = take_pinned(dimension, pos) {
+        return explode;
+    }
+    let Some(level) = host.level(dimension) else {
+        return false;
+    };
+    level
+        .with_random(host, |random| random.next_boolean())
+        .unwrap_or(false)
+}
+
+/// Pin this position's next due explosion roll: true explodes, false spares.
+pub(crate) fn pin_roll(dimension: &'static str, pos: [i32; 3], explode: bool) {
+    if let Ok(mut pinned) = PINNED_ROLLS.lock() {
+        pinned.insert((pos, dimension), explode);
+    }
+}
+
+/// The pinned roll for this position, once, or None.
+fn take_pinned(dimension: &'static str, pos: [i32; 3]) -> Option<bool> {
+    PINNED_ROLLS
+        .lock()
+        .ok()
+        .and_then(|mut pinned| pinned.remove(&(pos, dimension)))
+}
+
+/// `ExplosiveGeneratorType.onTick`'s blast: radius 3 at the block's own coordinates, no fire,
+/// blocks spared (`shouldBlockExplode` false) and entities damaged, the generic damage type
+/// upstream's `damageSources().generic()` names.
+fn explode(host: &mut dyn ServerHost, pos: [i32; 3]) {
+    let Some(level) = host.level(host.dimension()) else {
+        return;
+    };
+    let _ = level.explode(
+        host,
+        None,
+        crate::explosive::explosion_center(pos),
+        crate::explosive::EXPLOSION_RADIUS,
+        false,
+        ExplosionInteraction::None,
+        explosion_settings(),
+    );
+}
+
+/// The blast's calculator and damage type as data: upstream's anonymous
+/// `ExplosionDamageCalculator` answers `shouldBlockExplode` false (so no block breaks) while the
+/// default damage path still hurts entities, and its source is `damageSources().generic()`.
+#[must_use]
+pub fn explosion_settings() -> ExplosionSettings {
+    ExplosionSettings {
+        damage_type: Some("minecraft:generic".into()),
+        calculator: Some(ExplosionCalculator {
+            explodes_blocks: false,
+            damages_entities: true,
+            ..ExplosionCalculator::default()
+        }),
+        ..ExplosionSettings::default()
     }
 }
 
@@ -338,5 +428,33 @@ mod tests {
             panic!("the carried payload has no block_entity_data");
         };
         assert_eq!(data.get(&"id".into()), Some(&Tag::String(ENTITY_ID.into())));
+    }
+
+    #[test]
+    fn the_pinned_roll_is_spent_once_and_keyed_by_dimension() {
+        pin_roll("minecraft:the_end", [701, 101, 0], true);
+        assert_eq!(take_pinned("minecraft:the_end", [701, 101, 0]), Some(true));
+        assert_eq!(take_pinned("minecraft:the_end", [701, 101, 0]), None);
+        pin_roll("minecraft:the_end", [702, 101, 0], false);
+        assert_eq!(
+            take_pinned("minecraft:overworld", [702, 101, 0]),
+            None,
+            "the same position in another dimension is another pin"
+        );
+        assert_eq!(take_pinned("minecraft:the_end", [702, 101, 0]), Some(false));
+    }
+
+    #[test]
+    fn the_blast_spares_blocks_and_hurts_entities_with_generic_damage() {
+        let settings = explosion_settings();
+        let calculator = settings.calculator.expect("the blast names its calculator");
+        assert!(!calculator.explodes_blocks, "shouldBlockExplode is false");
+        assert!(calculator.damages_entities);
+        assert_eq!(settings.damage_type.as_deref(), Some("minecraft:generic"));
+        assert_eq!(
+            crate::explosive::EXPLOSION_RADIUS,
+            3.0,
+            "world.explode(…, 3, …)"
+        );
     }
 }

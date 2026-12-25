@@ -38,6 +38,12 @@ pub const BONE_ID: &str = "minecraft:bone";
 pub const BONE_BLOCK_ID: &str = "minecraft:bone_block";
 /// The slot predicate's wither skeleton skull (`Items.WITHER_SKELETON_SKULL`).
 pub const WITHER_SKELETON_SKULL_ID: &str = "minecraft:wither_skeleton_skull";
+/// `DeathGeneratorType.onTick`: generic damage to every living entity in the box.
+pub const AURA_DAMAGE: f32 = 0.5;
+/// `DeathGeneratorType.onTick`'s ±3 box half-extent (blocks).
+pub const AURA_RADIUS: i32 = 3;
+/// `MycelialGeneratorTile`: `onTick` runs every fifth game tick.
+pub const AURA_PERIOD_TICKS: i64 = 5;
 
 /// One fuel item's `calculate` pair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +66,26 @@ pub fn fuel_for(item_id: &str) -> Option<Fuel> {
         }),
         _ => None,
     }
+}
+
+/// `DeathGeneratorType.onTick`'s ±3 box around the generator block, as a
+/// half-open query range: blocks `pos - 3 ..= pos + 3` on every axis.
+#[must_use]
+pub fn aura_box(pos: [i32; 3]) -> ([f64; 3], [f64; 3]) {
+    let lo = f64::from(AURA_RADIUS);
+    let hi = lo + 1.0;
+    (
+        [
+            f64::from(pos[0]) - lo,
+            f64::from(pos[1]) - lo,
+            f64::from(pos[2]) - lo,
+        ],
+        [
+            f64::from(pos[0]) + hi,
+            f64::from(pos[1]) + hi,
+            f64::from(pos[2]) + hi,
+        ],
+    )
 }
 
 /// What starting one burn consumed and set (`getTimeAndPowerGeneration`'s pair).
@@ -167,6 +193,15 @@ impl Machine {
             self.progress = self.max_progress;
         }
         Step::Idle
+    }
+
+    /// Whether `DeathGeneratorType.onTick` runs this tick: every fifth game
+    /// tick, while the smart gate passes and the bar is burning or can start.
+    #[must_use]
+    pub fn aura_due(&self, fuel: Option<Fuel>, game_time: i64) -> bool {
+        game_time % AURA_PERIOD_TICKS == 0
+            && self.has_room()
+            && (self.progress > 0 || Self::can_start(fuel))
     }
 
     /// `consumeFuel` for the death type: take the fuel item, set the bar to its row.
@@ -375,6 +410,61 @@ mod tests {
         let mut machine = Machine::from_saved(CAPACITY_FE, Some(100), Some(100), Some(DEATH_RATE));
         assert_eq!(machine.tick(Some(ROTTEN_FLESH)), Step::Idle);
         assert_eq!(machine.progress, 100);
+    }
+
+    #[test]
+    fn the_aura_constants_are_the_artefacts_own_fields() {
+        assert_eq!(AURA_DAMAGE, 0.5);
+        assert_eq!(AURA_RADIUS, 3);
+        assert_eq!(AURA_PERIOD_TICKS, 5);
+    }
+
+    #[test]
+    fn the_aura_is_due_only_every_fifth_tick_while_burning() {
+        // `onTick` is called from every fifth game tick while the smart gate
+        // passes and the bar is burning or can start (slice 34 gate).
+        let machine = Machine::from_saved(0, Some(199), Some(DEATH_DURATION), Some(DEATH_RATE));
+        assert!(machine.aura_due(Some(BONE), 100));
+        assert!(machine.aura_due(Some(BONE), 105));
+        assert!(!machine.aura_due(Some(BONE), 101));
+        assert!(!machine.aura_due(Some(BONE), 104));
+        assert!(machine.aura_due(Some(BONE), 0));
+    }
+
+    #[test]
+    fn the_aura_is_not_due_when_idle_without_fuel_or_when_the_buffer_is_full() {
+        let idle = Machine::from_saved(0, Some(0), Some(0), Some(RATE_FALLBACK));
+        assert!(
+            !idle.aura_due(None, 100),
+            "no burn and no fuel to start one"
+        );
+        let full = Machine::from_saved(
+            CAPACITY_FE - 4,
+            Some(199),
+            Some(DEATH_DURATION),
+            Some(DEATH_RATE),
+        );
+        assert!(!full.has_room());
+        assert!(
+            !full.aura_due(Some(BONE), 100),
+            "the smart gate pauses the aura too"
+        );
+    }
+
+    #[test]
+    fn the_aura_is_due_on_the_can_start_reset_tick() {
+        // An untouched bar (progress 0 of 100) with fuel present can start:
+        // upstream's onTick runs while the bar can start, not only mid-burn.
+        let machine = Machine::from_saved(0, Some(0), Some(BAR_MAX_INITIAL), Some(RATE_INITIAL));
+        assert!(machine.aura_due(Some(ROTTEN_FLESH), 100));
+        assert!(!machine.aura_due(Some(ROTTEN_FLESH), 101));
+    }
+
+    #[test]
+    fn the_aura_box_is_the_blocks_pm3_cube() {
+        let (min, max) = aura_box([528, 101, 0]);
+        assert_eq!(min, [525.0, 98.0, -3.0]);
+        assert_eq!(max, [532.0, 105.0, 4.0]);
     }
 
     #[test]

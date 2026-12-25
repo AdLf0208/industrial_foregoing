@@ -7,8 +7,11 @@
 //! one fuel item shrunk from the slot for its `calculate` pair. The slot predicate is the single
 //! exact item `Items.NETHER_STAR`; `calculate` itself is unconditional
 //! `Pair.of(2 * 60 * 20, 4000)` — 2,400 ticks at 4000 FE/t — and an empty slot fails to
-//! `Pair.of(0, 80)`. The pure state and its tick are this module's; the glue in
-//! [`crate::netherstarnet`] only reads the game and writes them back. `src/runtime.rs` is untouched.
+//! `Pair.of(0, 80)`. `NetherStarGeneratorType.onTick` is overridden: Wither (10 ticks,
+//! amplifier 2) to every living entity in the ±3 box, every fifth game tick while the smart
+//! gate passes and the bar burns or can start. The pure state and its tick are this module's;
+//! the glue in [`crate::netherstarnet`] only reads the game and writes them back.
+//! `src/runtime.rs` is untouched.
 
 /// `MycelialGeneratorTile.getEnergyCapacity()`.
 pub const CAPACITY_FE: i32 = 100_000;
@@ -31,6 +34,16 @@ pub const INPUT_SLOTS: usize = 1;
 pub const SLOT_SIZE: i32 = 64;
 /// The slot predicate's only item (`Items.NETHER_STAR`).
 pub const NETHER_STAR_ID: &str = "minecraft:nether_star";
+/// `NetherStarGeneratorType.onTick`: `MobEffects.WITHER`.
+pub const WITHER_ID: &str = "minecraft:wither";
+/// `NetherStarGeneratorType.onTick`: the wither duration (`MobEffectInstance(..., 10, 2)`).
+pub const AURA_DURATION: i32 = 10;
+/// `NetherStarGeneratorType.onTick`: the wither amplifier (`MobEffectInstance(..., 10, 2)`).
+pub const AURA_AMPLIFIER: i32 = 2;
+/// `NetherStarGeneratorType.onTick`'s ±3 box half-extent (blocks).
+pub const AURA_RADIUS: i32 = 3;
+/// `MycelialGeneratorTile`: `onTick` runs every fifth game tick.
+pub const AURA_PERIOD_TICKS: i64 = 5;
 
 /// One fuel item's `calculate` pair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,6 +66,26 @@ pub fn fuel_for(item_id: &str) -> Option<Fuel> {
         }),
         _ => None,
     }
+}
+
+/// `NetherStarGeneratorType.onTick`'s ±3 box around the generator block, as a
+/// half-open query range: blocks `pos - 3 ..= pos + 3` on every axis.
+#[must_use]
+pub fn aura_box(pos: [i32; 3]) -> ([f64; 3], [f64; 3]) {
+    let lo = f64::from(AURA_RADIUS);
+    let hi = lo + 1.0;
+    (
+        [
+            f64::from(pos[0]) - lo,
+            f64::from(pos[1]) - lo,
+            f64::from(pos[2]) - lo,
+        ],
+        [
+            f64::from(pos[0]) + hi,
+            f64::from(pos[1]) + hi,
+            f64::from(pos[2]) + hi,
+        ],
+    )
 }
 
 /// What starting one burn consumed and set (`getTimeAndPowerGeneration`'s pair).
@@ -160,6 +193,15 @@ impl Machine {
             self.progress = self.max_progress;
         }
         Step::Idle
+    }
+
+    /// Whether `NetherStarGeneratorType.onTick` runs this tick: every fifth
+    /// game tick, while the smart gate passes and the bar is burning or can start.
+    #[must_use]
+    pub fn aura_due(&self, fuel: Option<Fuel>, game_time: i64) -> bool {
+        game_time % AURA_PERIOD_TICKS == 0
+            && self.has_room()
+            && (self.progress > 0 || Self::can_start(fuel))
     }
 
     /// `consumeFuel` for the netherstar type: take the fuel item, set the bar to its row.
@@ -372,5 +414,67 @@ mod tests {
         assert!(machine.has_room());
         assert_eq!(machine.tick(Some(NETHER_STAR)), Step::Generating(None));
         assert_eq!(machine.energy, CAPACITY_FE);
+    }
+
+    #[test]
+    fn the_aura_constants_are_the_artefacts_own_fields() {
+        assert_eq!(WITHER_ID, "minecraft:wither");
+        assert_eq!(AURA_DURATION, 10);
+        assert_eq!(AURA_AMPLIFIER, 2);
+        assert_eq!(AURA_RADIUS, 3);
+        assert_eq!(AURA_PERIOD_TICKS, 5);
+    }
+
+    #[test]
+    fn the_aura_is_due_only_every_fifth_tick_while_burning() {
+        // `onTick` is called from every fifth game tick while the smart gate
+        // passes and the bar is burning or can start (MycelialGeneratorTile:144).
+        let machine = Machine::from_saved(
+            0,
+            Some(2399),
+            Some(NETHER_STAR_DURATION),
+            Some(NETHER_STAR_RATE),
+        );
+        assert!(machine.aura_due(Some(NETHER_STAR), 100));
+        assert!(machine.aura_due(Some(NETHER_STAR), 105));
+        assert!(!machine.aura_due(Some(NETHER_STAR), 101));
+        assert!(!machine.aura_due(Some(NETHER_STAR), 104));
+        assert!(machine.aura_due(Some(NETHER_STAR), 0));
+    }
+
+    #[test]
+    fn the_aura_is_not_due_when_idle_without_fuel_or_when_the_buffer_is_full() {
+        let idle = Machine::from_saved(0, Some(0), Some(0), Some(RATE_FALLBACK));
+        assert!(
+            !idle.aura_due(None, 100),
+            "no burn and no fuel to start one"
+        );
+        let full = Machine::from_saved(
+            CAPACITY_FE - 4,
+            Some(2399),
+            Some(NETHER_STAR_DURATION),
+            Some(NETHER_STAR_RATE),
+        );
+        assert!(!full.has_room());
+        assert!(
+            !full.aura_due(Some(NETHER_STAR), 100),
+            "the smart gate pauses the aura too"
+        );
+    }
+
+    #[test]
+    fn the_aura_is_due_on_the_can_start_reset_tick() {
+        // An untouched bar (progress 0 of 100) with fuel present can start:
+        // upstream's onTick runs while the bar can start, not only mid-burn.
+        let machine = Machine::from_saved(0, Some(0), Some(BAR_MAX_INITIAL), Some(RATE_INITIAL));
+        assert!(machine.aura_due(Some(NETHER_STAR), 100));
+        assert!(!machine.aura_due(Some(NETHER_STAR), 101));
+    }
+
+    #[test]
+    fn the_aura_box_is_the_blocks_pm3_cube() {
+        let (min, max) = aura_box([668, 101, 0]);
+        assert_eq!(min, [665.0, 98.0, -3.0]);
+        assert_eq!(max, [672.0, 105.0, 4.0]);
     }
 }

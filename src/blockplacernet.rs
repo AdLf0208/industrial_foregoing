@@ -117,7 +117,7 @@ impl BlockPart for PlacerPart {
         let faced = level.state_with_property(
             event.state,
             FACING,
-            crate::facing_for_placement(event.context.yaw, event.context.pitch),
+            crate::placement_facing_6(event.context)?,
         )?;
         Some(Some(faced))
     }

@@ -37,6 +37,10 @@
 //! component into the new block entity, and [`MachineItem::on_block_placed_by`] clamps the numbers
 //! back to the three capacities. An empty machine's item stays plain.
 pub mod animalrancher;
+pub mod biofuel;
+pub mod biofuelnet;
+pub mod bioreactor;
+pub mod bioreactornet;
 pub mod blockbreaker;
 pub mod blockbreakernet;
 pub mod blockplacer;
@@ -57,6 +61,8 @@ pub mod ender;
 pub mod endernet;
 pub mod explosive;
 pub mod explosivenet;
+pub mod feeder;
+pub mod feedernet;
 pub mod fermentation;
 pub mod fermentationnet;
 pub mod firework;
@@ -74,6 +80,7 @@ pub mod frosty;
 pub mod frostynet;
 pub mod furnace;
 pub mod furnacenet;
+pub mod generator;
 pub mod halitosis;
 pub mod halitosisnet;
 pub mod laser;
@@ -90,6 +97,8 @@ pub mod netherstar;
 pub mod netherstarnet;
 pub mod pink;
 pub mod pinknet;
+pub mod pitiful;
+pub mod pitifulnet;
 pub mod plantfert;
 pub mod plantgather;
 pub mod plantgathernet;
@@ -99,10 +108,18 @@ pub mod plantsowernet;
 pub mod potion;
 pub mod potionnet;
 pub mod rancher;
+pub mod reactor;
+pub mod reactornet;
+pub mod resourceful;
+pub mod resourcefulnet;
 pub mod runtime;
+pub mod separator;
+pub mod separatornet;
 pub mod sewage;
 pub mod sewernet;
 pub mod slaughter;
+pub mod sludge;
+pub mod sludgenet;
 pub mod washing;
 pub mod washingnet;
 
@@ -112,12 +129,12 @@ use std::sync::{Mutex, OnceLock};
 use mod_api::{
     self, BlockDropsEvent, BlockEntityPart, BlockEntityRef, BlockEntityTickEvent,
     BlockEntityTicksEvent, BlockEntityTypeKey, BlockPart, BlockState, Command,
-    CommandArgumentValue, CommandInvocation, ComponentTypesEvent, Compound, Direction, FLUIDS,
-    Flow, FluidIdentity, Hand, Hooks, Host, HostSide, HostTransaction, InteractionResult, ItemKey,
-    ItemPart, ItemStack, LevelHost, LevelTickPostEvent, LivingDropsEvent,
+    CommandArgumentValue, CommandInvocation, ComponentTypesEvent, Compound, Direction, ENERGY,
+    FLUIDS, Flow, FluidIdentity, Hand, Hooks, Host, HostSide, HostTransaction, InteractionResult,
+    ItemKey, ItemPart, ItemStack, LevelHost, LevelRef, LevelTickPostEvent, LivingDropsEvent,
     LivingExperienceDropEvent, ModEnergyBuffer, ModFluidTanks, OnBlockPlacedByEvent,
     RegisterCommandsEvent, Registrar, RegistrationContext, RunModCommandEvent, ServerHost,
-    StateForPlacementEvent, Tag, Text, UseItemOnEvent,
+    StateForPlacementEvent, Tag, Text, UseItemOnEvent, move_energy,
 };
 
 use crate::runtime::{
@@ -171,6 +188,22 @@ pub(crate) struct Seating {
 
 /// The seatings queued by `use_item_on`, in click order.
 static SEATING: Mutex<Vec<Seating>> = Mutex::new(Vec::new());
+
+/// One generator's pending neighbour push (`Titanium GeneratorTile.serverTick`): the level it
+/// stands in, where it stands, and how much one side may take (`getExtractingEnergy()`).
+#[derive(Clone, Copy)]
+struct Push {
+    /// The level the generator stands in, so only that level's tick serves it.
+    dimension: &'static str,
+    /// The generator.
+    pos: [i32; 3],
+    /// The most one side may take in one tick.
+    limit: i32,
+}
+
+/// The pushes queued by the generators' ticks, served after the level ticks: a block entity is
+/// out of the world during its own tick, so its own energy capability is only readable here.
+static PUSH: Mutex<Vec<Push>> = Mutex::new(Vec::new());
 
 /// The six sides, in `Direction`'s order (down, up, north, south, west, east).
 const SIDES: [[i32; 3]; 6] = [
@@ -330,6 +363,29 @@ impl Hooks for Mod {
         // item landing in the empty output slot 1): its extract-only buffer, two-slot
         // container and tick. No tank.
         disenchantnet::declare(r);
+        // The Mycelial Reactor (slice 50): the controller of the mycelial network, its
+        // 100,000,000 FE buffer and its tick.
+        reactornet::declare(r);
+        // The BioReactor (slice 51): its 10,000 FE buffer, water and biofuel tanks, 9-slot
+        // container and tick; declares the biofuel fluid key.
+        bioreactornet::declare(r);
+        // The Biofuel Generator (slice 52): its extract-only 1,000,000 FE buffer, 4,000 mB
+        // biofuel tank and tick. The biofuel fluid key is already declared above.
+        biofuelnet::declare(r);
+        // The Pitiful Generator (slice 53): its extract-only 100,000 FE buffer, one fuel slot
+        // and tick. No tank, so no fuel-fluid declaration is needed.
+        pitifulnet::declare(r);
+        // The Resourceful Furnace (slice 54): its buffer, drain-only essence tank, six-slot
+        // container and tick. `industrialforegoing:essence` is already a declared key.
+        resourcefulnet::declare(r);
+        // The Sludge Refiner (slice 55): its buffer, fill-only sludge tank, fifteen-slot output
+        // container and tick; declares the sludge fluid key.
+        sludgenet::declare(r);
+        // The animal baby separator (slice 56): its buffer, four-way Part and tick.
+        separatornet::declare(r);
+        // The animal feeder (slice 58): its buffer, eighteen-slot input container, four-way
+        // Part and tick.
+        feedernet::declare(r);
         // Its own recipe type **and** the read-only serializer for it: the game refuses a file
         // whose type has no serializer ("unregistered recipe serializer
         // industrialforegoing:dissolution_chamber", measured in game), and API 36's machine route
@@ -351,6 +407,11 @@ impl Hooks for Mod {
         // pack's oil and this mod's ether gas, kept by the same read-only serializer.
         r.register_recipe_type(fluidbase::RECIPE_TYPE);
         r.register_raw_recipe_serializer("laser_drill_fluid", fluidbase::RECIPE_TYPE);
+        // The BioReactor's display type (slice 51): upstream `IndustrialRecipeTypes.BIOREACTOR`
+        // is a JEI grouping filled from the input tags, never consulted by the tile; declaring
+        // it keeps add-on files of the type loadable while the machine reads its tags.
+        r.register_recipe_type(bioreactor::RECIPE_TYPE);
+        r.register_raw_recipe_serializer("bioreactor", bioreactor::RECIPE_TYPE);
         // The fluids its recipes name, as declared fluid keys: 26.3 has no world fluid for them
         // (there is no latex/plastic machine in this port yet), but a declared key is what lets
         // a tank hold one and the readout resolve it.
@@ -387,6 +448,20 @@ impl Hooks for Mod {
         }
         if !later.is_empty() {
             queue_seatings(later);
+        }
+        // The generators' neighbour push, for the same reason the seating is here: the tick's
+        // own write-back is done, and the generator is back in the world.
+        let queued = take_pushes();
+        let mut later = Vec::new();
+        for push in queued {
+            if push.dimension != dimension {
+                later.push(push);
+                continue;
+            }
+            push_energy(host, event.level, push);
+        }
+        if !later.is_empty() {
+            queue_pushes(later);
         }
     }
 
@@ -467,6 +542,18 @@ impl Hooks for Mod {
                 animalrancher::has_contents(&saved),
                 animalrancher::item(),
                 animalrancher::carried_patch(&saved),
+            )
+        } else if block == separatornet::BLOCK {
+            (
+                separatornet::has_contents(&saved),
+                separatornet::item(),
+                separatornet::carried_patch(&saved),
+            )
+        } else if block == feedernet::BLOCK {
+            (
+                feedernet::has_contents(&saved),
+                feedernet::item(),
+                feedernet::carried_patch(&saved),
             )
         } else if block == sewernet::BLOCK || block == sewernet::COMPOSTER_BLOCK {
             (
@@ -624,6 +711,42 @@ impl Hooks for Mod {
                 disenchantnet::item(),
                 disenchantnet::carried_patch(&saved),
             )
+        } else if block == reactornet::BLOCK {
+            (
+                reactornet::has_contents(&saved),
+                reactornet::item(),
+                reactornet::carried_patch(&saved),
+            )
+        } else if block == bioreactornet::BLOCK {
+            (
+                bioreactornet::has_contents(&saved),
+                bioreactornet::item(),
+                bioreactornet::carried_patch(&saved),
+            )
+        } else if block == biofuelnet::BLOCK {
+            (
+                biofuelnet::has_contents(&saved),
+                biofuelnet::item(),
+                biofuelnet::carried_patch(&saved),
+            )
+        } else if block == pitifulnet::BLOCK {
+            (
+                pitifulnet::has_contents(&saved),
+                pitifulnet::item(),
+                pitifulnet::carried_patch(&saved),
+            )
+        } else if block == resourcefulnet::BLOCK {
+            (
+                resourcefulnet::has_contents(&saved),
+                resourcefulnet::item(),
+                resourcefulnet::carried_patch(&saved),
+            )
+        } else if block == sludgenet::BLOCK {
+            (
+                sludgenet::has_contents(&saved),
+                sludgenet::item(),
+                sludgenet::carried_patch(&saved),
+            )
         } else {
             return Flow::Continue;
         };
@@ -684,12 +807,16 @@ impl Hooks for Mod {
     /// `LivingExperienceDropEvent`: the crusher's kill turns the victim's experience into essence
     /// — 20 mB a point into its 32,000 mB tank — and no orbs spawn. Upstream's
     /// `getExperienceReward(level, fakePlayer) * 20` is the same arithmetic on the same points.
+    ///
+    /// At this pin `living_experience_drop` fires **before** `living_drops` (the SDK pins that
+    /// order), so this hook only peeks at the attempt — removing it here made the loot hook find
+    /// no machine and the cow's drops fell on the floor (hosted run 51709509091 phase CO).
     fn living_experience_drop(
         &self,
         _host: &mut dyn ServerHost,
         event: &mut LivingExperienceDropEvent<'_>,
     ) -> Flow {
-        let Some(attempt) = mobcrusher::take_attempt(event.entity) else {
+        let Some(attempt) = mobcrusher::attempt_for(event.entity) else {
             return Flow::Continue;
         };
         if event.amount <= 0 {
@@ -723,7 +850,11 @@ impl Hooks for Mod {
             "industrialforegoing essence <pos:block_pos> <amount:integer>",
             "industrialforegoing milk <pos:block_pos> <amount:integer>",
             "industrialforegoing draws <pos:block_pos> <wool:integer> <dye:integer>",
+            "industrialforegoing mode <pos:block_pos> <adults:integer>",
             "industrialforegoing sewage <pos:block_pos> <amount:integer>",
+            "industrialforegoing biofuel <pos:block_pos> <amount:integer>",
+            "industrialforegoing sludge <pos:block_pos> <amount:integer>",
+            "industrialforegoing pick <pos:block_pos> <index:integer>",
         ] {
             event.commands.push(Command::op(usage, 2));
         }
@@ -786,6 +917,16 @@ impl Hooks for Mod {
         // The animal rancher (slice 13): its own readout, setters and pinned draws.
         if current_block(host, pos).as_deref() == Some(animalrancher::BLOCK) {
             rancher_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The animal baby separator (slice 56): its own readout, setters and mode.
+        if current_block(host, pos).as_deref() == Some(separatornet::BLOCK) {
+            separator_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The animal feeder (slice 58): its own readout and setters.
+        if current_block(host, pos).as_deref() == Some(feedernet::BLOCK) {
+            feeder_command(host, invocation, pos, sub);
             return Flow::Cancel;
         }
         // The sewage chain (slice 15): the sewer and composter readouts and setters.
@@ -920,6 +1061,36 @@ impl Hooks for Mod {
             disenchant_command(host, invocation, pos, sub);
             return Flow::Cancel;
         }
+        // The Mycelial Reactor (slice 50): its readout and FE/bar setters.
+        if current_block(host, pos).as_deref() == Some(reactornet::BLOCK) {
+            reactor_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The BioReactor (slice 51): its readout, FE/bar setters and water/biofuel tank seeds.
+        if current_block(host, pos).as_deref() == Some(bioreactornet::BLOCK) {
+            bioreactor_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The Biofuel Generator (slice 52): its readout, FE/bar setters and biofuel tank seed.
+        if current_block(host, pos).as_deref() == Some(biofuelnet::BLOCK) {
+            biofuel_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The Pitiful Generator (slice 53): its readout and FE/bar setters.
+        if current_block(host, pos).as_deref() == Some(pitifulnet::BLOCK) {
+            pitiful_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The Resourceful Furnace (slice 54): its readout, FE/bar setters, tank seed and drain.
+        if current_block(host, pos).as_deref() == Some(resourcefulnet::BLOCK) {
+            resourceful_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
+        // The Sludge Refiner (slice 55): its readout, FE/bar setters, tank seed and pinned draw.
+        if current_block(host, pos).as_deref() == Some(sludgenet::BLOCK) {
+            sludge_command(host, invocation, pos, sub);
+            return Flow::Cancel;
+        }
         if sub == "fluid" {
             let Some(fluid) = string(invocation, "fluid") else {
                 say(host, &usage(sub));
@@ -1013,7 +1184,7 @@ impl BlockPart for Machine {
         event: &mut StateForPlacementEvent<'_>,
     ) -> Option<Option<BlockState>> {
         let faced =
-            level.state_with_property(event.state, SUBFACING, facing_for_yaw(event.context.yaw))?;
+            level.state_with_property(event.state, SUBFACING, placement_facing(event.context)?)?;
         Some(Some(faced))
     }
 
@@ -1164,6 +1335,50 @@ pub(crate) fn facing_for_yaw(yaw: f32) -> &'static str {
     }
 }
 
+/// The horizontal `subfacing` a placement takes: a player's yaw, or a directional placer's
+/// own direction (`PlacementSource`, which replaced the context's bare yaw/pitch fields at
+/// c666da0). `None` when the source has no horizontal facing (a dispenser aimed up or down).
+pub(crate) fn placement_facing(context: &mod_api::PlacementContext) -> Option<&'static str> {
+    match context.source {
+        mod_api::PlacementSource::Player { yaw, .. } => Some(facing_for_yaw(yaw)),
+        mod_api::PlacementSource::Directional { direction } => horizontal_name(direction),
+        _ => None,
+    }
+}
+
+/// [`placement_facing`] for a six-way property: a player looking steeply up or down places
+/// `up`/`down` ([`facing_for_placement`]), and a directional placer carries its own axis.
+pub(crate) fn placement_facing_6(context: &mod_api::PlacementContext) -> Option<&'static str> {
+    match context.source {
+        mod_api::PlacementSource::Player { yaw, pitch, .. } => {
+            Some(facing_for_placement(yaw, pitch))
+        }
+        mod_api::PlacementSource::Directional { direction } => Some(direction_name(direction)),
+        _ => None,
+    }
+}
+
+/// A direction's property name, all six.
+fn direction_name(direction: mod_api::Direction) -> &'static str {
+    match direction {
+        mod_api::Direction::Down => "down",
+        mod_api::Direction::Up => "up",
+        mod_api::Direction::North => "north",
+        mod_api::Direction::South => "south",
+        mod_api::Direction::West => "west",
+        mod_api::Direction::East => "east",
+    }
+}
+
+/// A direction's horizontal property name: the four-way `subfacing` properties take no
+/// `up`/`down`.
+fn horizontal_name(direction: mod_api::Direction) -> Option<&'static str> {
+    match direction_name(direction) {
+        "up" | "down" => None,
+        name => Some(name),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The `/industrialforegoing` commands
 // ---------------------------------------------------------------------------
@@ -1179,6 +1394,7 @@ fn usage(sub: &str) -> String {
         "roll" => "usage: /industrialforegoing roll <x> <y> <z> <0..1>".to_owned(),
         "milk" => "usage: /industrialforegoing milk <x> <y> <z> <mB>".to_owned(),
         "draws" => "usage: /industrialforegoing draws <x> <y> <z> <wool 0..2> <dye 0|1>".to_owned(),
+        "mode" => "usage: /industrialforegoing mode <x> <y> <z> <0 babies|1 adults>".to_owned(),
         "depth" => "usage: /industrialforegoing depth <x> <y> <z> <mining y>".to_owned(),
         other => format!("usage: /industrialforegoing {other} <x> <y> <z> <amount>"),
     }
@@ -2095,6 +2311,124 @@ fn washing_command(
     }
 }
 
+/// The resourceful furnace's harness commands: its readout, the FE and bar setters, the essence
+/// tank seed and the capability drain.
+fn resourceful_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = resourcefulnet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::resourceful::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => (
+                    "ticks",
+                    crate::resourceful::MAX_PROGRESS,
+                    "ticks of bar",
+                    KEY_PROGRESS,
+                ),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = resourcefulnet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Resourceful Furnace at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a resourceful furnace.")
+                },
+            );
+        }
+        "fluid" => {
+            let (Some(fluid), Some(amount)) =
+                (string(invocation, "fluid"), integer(invocation, "amount"))
+            else {
+                say(host, &usage(sub));
+                return;
+            };
+            resourcefulnet::set_fluid(host, pos, &qualify_fluid(fluid), amount);
+        }
+        "drain" => {
+            let amount = integer(invocation, "amount").unwrap_or(0).max(0);
+            resourcefulnet::drain(host, pos, amount);
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// The sludge refiner's harness commands (slice 55): its readout, FE/bar setters, tank seed and
+/// the pin for its next tag draw. Upstream has no commands; these expose what its GUI would.
+fn sludge_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = sludgenet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::sludge::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => (
+                    "ticks",
+                    crate::sludge::MAX_PROGRESS,
+                    "ticks of bar",
+                    KEY_PROGRESS,
+                ),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = sludgenet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Sludge Refiner at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a sludge refiner.")
+                },
+            );
+        }
+        "sludge" => {
+            let Some(amount) = integer(invocation, "amount") else {
+                say(host, &usage(sub));
+                return;
+            };
+            sludgenet::set_fluid(host, pos, amount);
+        }
+        "pick" => {
+            let Some(index) = integer(invocation, "index") else {
+                say(host, &usage(sub));
+                return;
+            };
+            let index = usize::try_from(index.max(0)).unwrap_or(usize::MAX);
+            sludgenet::pin_pick(host.dimension(), pos, index);
+            say(
+                host,
+                &format!(
+                    "Sludge Refiner at {pos:?}: the next tag draw is pinned to index {index}."
+                ),
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
 /// The fermentation station's harness commands (`fermentationnet`'s readout, FE/bar setters and
 /// input/catalyst tank seed). Upstream has no commands; these are the numbers its GUI would show.
 fn fermentation_command(
@@ -2224,6 +2558,43 @@ fn furnace_command(
     }
 }
 
+/// The Pitiful Generator's harness commands (`pitifulnet`'s readout and FE/bar setters).
+/// Upstream has no commands; these are the numbers its GUI would show.
+fn pitiful_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = pitifulnet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::pitiful::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => ("ticks", i32::MAX, "ticks of bar", KEY_PROGRESS),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = pitifulnet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Pitiful Generator at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a pitiful generator.")
+                },
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
 /// The ender mycelial generator's harness commands (`endernet`'s readout and FE/bar setters).
 /// Upstream has no commands; these are the numbers its GUI would show.
 fn ender_command(
@@ -2292,6 +2663,23 @@ fn explosive_command(
                 } else {
                     format!("{pos:?} is not an explosive generator.")
                 },
+            );
+        }
+        "roll" => {
+            let Some(value) = decimal(invocation, "value") else {
+                say(host, &usage(sub));
+                return;
+            };
+            // The harness pins the generator's next due `onTick` roll: a value
+            // below 0.5 takes the exploding branch, 0.5 and above spares.
+            let explode = value < 0.5;
+            explosivenet::pin_roll(host.dimension(), pos, explode);
+            say(
+                host,
+                &format!(
+                    "Explosive Generator at {pos:?}: the next due explosion roll is pinned to {}.",
+                    if explode { "explode" } else { "no explosion" }
+                ),
             );
         }
         _ => say(host, &usage(sub)),
@@ -2714,7 +3102,140 @@ fn disenchant_command(
     }
 }
 
-/// The plant gatherer's own harness commands: its readout and the FE and bar setters that let
+/// The Mycelial Reactor's harness commands (`reactornet`'s readout and FE/bar setters).
+/// Upstream has no commands; these are the numbers its GUI would show.
+fn reactor_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = reactornet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::reactor::CAPACITY_FE, "FE", KEY_ENERGY),
+                _ => ("ticks", i32::MAX, "ticks of bar", KEY_PROGRESS),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = reactornet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Mycelial Reactor at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a mycelial reactor.")
+                },
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// The BioReactor's harness commands (`bioreactornet`'s readout, FE/bar setters and the two
+/// tank seeds). Upstream has no commands; these are the numbers its GUI would show.
+fn bioreactor_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = bioreactornet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::bioreactor::CAPACITY_FE, "FE", "energy"),
+                _ => (
+                    "ticks",
+                    crate::bioreactor::MAX_PROGRESS,
+                    "ticks of bar",
+                    "progress",
+                ),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = bioreactornet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Bio Reactor at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a bio reactor.")
+                },
+            );
+        }
+        "water" | "biofuel" => {
+            let Some(amount) = integer(invocation, "amount") else {
+                say(host, &usage(sub));
+                return;
+            };
+            bioreactornet::set_tank(host, pos, sub, amount);
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// The Biofuel Generator's harness commands (`biofuelnet`'s readout, FE/bar setters and the
+/// tank seed). Upstream has no commands; these are the numbers its GUI would show.
+fn biofuel_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = biofuelnet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", crate::biofuel::CAPACITY_FE, "FE", "energy"),
+                _ => (
+                    "ticks",
+                    crate::biofuel::MAX_PROGRESS,
+                    "ticks of bar",
+                    "progress",
+                ),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = biofuelnet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Biofuel Generator at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not a biofuel generator.")
+                },
+            );
+        }
+        "biofuel" => {
+            let Some(amount) = integer(invocation, "amount") else {
+                say(host, &usage(sub));
+                return;
+            };
+            biofuelnet::set_tank(host, pos, amount);
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
 /// the in-game leg force exactly one attempt.
 fn plantgather_command(
     host: &mut dyn ServerHost,
@@ -2821,6 +3342,96 @@ fn rancher_command(
                     "Animal Rancher at {pos:?}: the next attempt draws wool {} and dye {}.",
                     draws.wool, draws.dye as u8
                 ),
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// `/industrialforegoing` on the animal baby separator: the readout, the buffer and bar setters,
+/// and the `movingAdults` mode toggle (0 babies, 1 adults).
+fn separator_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = separatornet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", separator::CAPACITY_FE, "FE", "energy"),
+                _ => ("ticks", separator::MAX_PROGRESS, "ticks of bar", "progress"),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = separatornet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Animal Baby Separator at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not an animal baby separator.")
+                },
+            );
+        }
+        "mode" => {
+            let Some(adults) = integer(invocation, "adults") else {
+                say(host, &usage(sub));
+                return;
+            };
+            let adults = adults != 0;
+            let changed = separatornet::set_mode(host, pos, adults);
+            let moving = separator::Mode::from_saved(adults).label();
+            say(
+                host,
+                &if changed {
+                    format!("Animal Baby Separator at {pos:?}: moving {moving}.")
+                } else {
+                    format!("{pos:?} is not an animal baby separator.")
+                },
+            );
+        }
+        _ => say(host, &usage(sub)),
+    }
+}
+
+/// `/industrialforegoing` on the animal feeder: the readout and the buffer and bar setters.
+fn feeder_command(
+    host: &mut dyn ServerHost,
+    invocation: &CommandInvocation,
+    pos: [i32; 3],
+    sub: &str,
+) {
+    match sub {
+        "info" => {
+            let line = feedernet::readout(host, pos);
+            say(host, &line);
+        }
+        "energy" | "progress" => {
+            let (argument, full, unit, key) = match sub {
+                "energy" => ("amount", feeder::CAPACITY_FE, "FE", "energy"),
+                _ => ("ticks", feeder::MAX_PROGRESS, "ticks of bar", "progress"),
+            };
+            let Some(value) = integer(invocation, argument) else {
+                say(host, &usage(sub));
+                return;
+            };
+            let value = value.clamp(0, full);
+            let changed = feedernet::set_int(host, pos, key, value);
+            say(
+                host,
+                &if changed {
+                    format!("Animal Feeder at {pos:?}: {value}/{full} {unit}.")
+                } else {
+                    format!("{pos:?} is not an animal feeder.")
+                },
             );
         }
         _ => say(host, &usage(sub)),
@@ -2981,6 +3592,64 @@ fn take_seatings() -> Vec<Seating> {
         .unwrap_or_default()
 }
 
+/// Queue one generator's neighbour push for its level's next `level_tick_post`.
+pub(crate) fn queue_energy_push(dimension: &'static str, pos: [i32; 3], limit: i32) {
+    queue_pushes(vec![Push {
+        dimension,
+        pos,
+        limit,
+    }]);
+}
+
+/// Put pushes back for a later level's tick.
+fn queue_pushes(pushes: Vec<Push>) {
+    if let Ok(mut queued) = PUSH.lock() {
+        queued.extend(pushes);
+    }
+}
+
+/// Take every queued push.
+fn take_pushes() -> Vec<Push> {
+    PUSH.lock()
+        .map(|mut queued| std::mem::take(&mut *queued))
+        .unwrap_or_default()
+}
+
+/// Serve one generator's six neighbours, in `Direction`'s order, as Titanium's
+/// `GeneratorTile.serverTick` does: each neighbour that answers an energy capability takes up to
+/// the generator's extract limit, and the generator loses exactly what it took. One transaction
+/// per side, with both handles re-read inside it.
+fn push_energy(host: &mut dyn ServerHost, level: LevelRef, push: Push) {
+    for side in Direction::ALL {
+        let step = side.normal();
+        let neighbour = [
+            push.pos[0] + step[0],
+            push.pos[1] + step[1],
+            push.pos[2] + step[2],
+        ];
+        let _ = host.transaction(|host, tx| -> Result<u32, ()> {
+            let Some(from) = level.capability(&mut *host, &ENERGY, push.pos, Some(side)) else {
+                return Ok(0);
+            };
+            let Some(to) = level.capability(&mut *host, &ENERGY, neighbour, Some(side.opposite()))
+            else {
+                return Ok(0);
+            };
+            let room = i32::try_from(
+                to.capacity(&mut *host)
+                    .saturating_sub(to.amount(&mut *host)),
+            )
+            .unwrap_or(i32::MAX);
+            let buffer = i32::try_from(from.amount(&mut *host)).unwrap_or(i32::MAX);
+            let want = generator::side_move(buffer, push.limit, room);
+            let Ok(want) = u32::try_from(want) else {
+                return Ok(0);
+            };
+            Ok(move_energy(&mut *host, &from, &to, want, tx).unwrap_or(0))
+        });
+    }
+}
+
 /// Seat one queued augment: the first empty slot of the machine at `pos` takes
 /// the component, then one comes out of the hand that clicked. A second augment
 /// of a type the machine already has is refused (`canAcceptAugment`), and
@@ -3047,6 +3716,8 @@ fn is_our_entity_kind(host: &dyn Host, entity: BlockEntityRef) -> bool {
         || mobcrusher::kind_of(entity, host)
         || mobduplicator::kind_of(entity, host)
         || animalrancher::kind_of(entity, host)
+        || separatornet::kind_of(entity, host)
+        || feedernet::kind_of(entity, host)
         || sewernet::kind_of(entity, host)
         || plantnet::kind_of(entity, host)
         || plantgathernet::kind_of(entity, host)
@@ -3464,8 +4135,9 @@ mod content {
     /// The fluid laser base (slice 8).
     const FLUID_LASER: [&str; 1] = ["fluid_laser_base"];
 
-    /// The animal rancher (slice 13).
-    const ANIMAL: [&str; 1] = ["animal_rancher"];
+    /// The animal rancher (slice 13), the animal baby separator (slice 56) and the animal feeder
+    /// (slice 58).
+    const ANIMAL: [&str; 3] = ["animal_rancher", "animal_baby_separator", "animal_feeder"];
 
     /// The sewage chain's two machines (slice 15).
     const SEWAGE_BLOCKS: [&str; 2] = ["sewer", "sewage_composter"];
@@ -3608,6 +4280,8 @@ mod content {
                 "mob_duplicator",
                 "mob_imprisonment_tool",
                 "animal_rancher",
+                "animal_baby_separator",
+                "animal_feeder",
                 "pink_slime",
                 "pink_slime_ingot",
                 "pink_slime_block",
@@ -3643,6 +4317,12 @@ mod content {
                 "mycelial_culinary",
                 "mycelial_potion",
                 "mycelial_disenchantment",
+                "mycelial_reactor",
+                "bioreactor",
+                "biofuel_generator",
+                "pitiful_generator",
+                "resourceful_furnace",
+                "sludge_refiner",
             ]
             .map(|id| format!("industrialforegoing:{id}")),
         );
@@ -3955,7 +4635,14 @@ mod content {
                 recipe.display()
             );
             for value in &values {
-                if let Some(tag) = value.strip_prefix('#') {
+                // A tag is `#ns:path` in a shaped key, or the bare `ns:path` a
+                // `{"tag": …}` ingredient carries: resolve it through its file.
+                let tag = value.strip_prefix('#').or_else(|| {
+                    let (namespace, path) = value.split_once(':')?;
+                    has(&format!("data/{namespace}/tags/item/{path}.json"))
+                        .then_some(value.as_str())
+                });
+                if let Some(tag) = tag {
                     let (namespace, path) = tag.split_once(':').unwrap_or((tag, ""));
                     let file = format!("data/{namespace}/tags/item/{path}.json");
                     assert!(
@@ -4448,6 +5135,140 @@ mod content {
         for texture in [
             "industrialforegoing:block/animal_resource_harvester_back",
             "industrialforegoing:block/animal_resource_harvester_side",
+        ] {
+            assert!(
+                model.contains(texture),
+                "the block model does not name {texture}"
+            );
+            let file = texture.trim_start_matches("industrialforegoing:block/");
+            assert!(
+                has(&format!(
+                    "assets/industrialforegoing/textures/block/{file}.png"
+                )),
+                "{texture} has no texture file"
+            );
+        }
+    }
+
+    /// The animal baby separator (slice 56): its carried shape, recipe, tags and textures.
+    #[test]
+    fn the_animal_baby_separator_is_carried() {
+        let id = "industrialforegoing:animal_baby_separator";
+        let declaration = read("data/industrialforegoing/horizon/block/animal_baby_separator.json");
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "the separator is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read("assets/industrialforegoing/blockstates/animal_baby_separator.json")
+                    .contains(&format!("subfacing={facing}")),
+                "the separator blockstate has no subfacing={facing}"
+            );
+        }
+        let loot = read("data/industrialforegoing/loot_table/blocks/animal_baby_separator.json");
+        assert!(
+            loot.contains("minecraft:survives_explosion") && loot.contains(id),
+            "the loot table is not in 26.3's condition shape, so the machine drops nothing"
+        );
+        let recipe = read("data/industrialforegoing/recipe/animal_baby_separator.json");
+        assert!(
+            recipe.contains("[\n    \"PAP\",\n    \"CMC\",\n    \"DGD\"\n  ]"),
+            "the recipe is not the jar's PAP/CMC/DGD"
+        );
+        for ingredient in [
+            "#c:plastics",
+            "minecraft:golden_carrot",
+            "minecraft:wheat",
+            "#c:gears/gold",
+            "#c:dyes/purple",
+            "#industrialforegoing:machine_frame/pity",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "the separator recipe does not name {ingredient}"
+            );
+        }
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json").contains(id),
+            "the separator has requires_tool but no mineable/pickaxe entry"
+        );
+        let tab = read("data/industrialforegoing/horizon/creative_tab/ag_hus.json");
+        assert!(
+            tab.contains(id),
+            "the Agriculture & Husbandry tab does not list the separator"
+        );
+        let model = read("assets/industrialforegoing/models/block/animal_baby_separator.json");
+        for texture in [
+            "industrialforegoing:block/animal_independence_selector_front_back",
+            "industrialforegoing:block/animal_independence_selector_side",
+        ] {
+            assert!(
+                model.contains(texture),
+                "the block model does not name {texture}"
+            );
+            let file = texture.trim_start_matches("industrialforegoing:block/");
+            assert!(
+                has(&format!(
+                    "assets/industrialforegoing/textures/block/{file}.png"
+                )),
+                "{texture} has no texture file"
+            );
+        }
+    }
+
+    /// The animal feeder (slice 58): its carried shape, recipe, tags and textures.
+    #[test]
+    fn the_animal_feeder_is_carried() {
+        let id = "industrialforegoing:animal_feeder";
+        let declaration = read("data/industrialforegoing/horizon/block/animal_feeder.json");
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "the feeder is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read("assets/industrialforegoing/blockstates/animal_feeder.json")
+                    .contains(&format!("subfacing={facing}")),
+                "the feeder blockstate has no subfacing={facing}"
+            );
+        }
+        let loot = read("data/industrialforegoing/loot_table/blocks/animal_feeder.json");
+        assert!(
+            loot.contains("minecraft:survives_explosion") && loot.contains(id),
+            "the loot table is not in 26.3's condition shape, so the machine drops nothing"
+        );
+        let recipe = read("data/industrialforegoing/recipe/animal_feeder.json");
+        assert!(
+            recipe.contains("[\n    \"PAP\",\n    \"CMC\",\n    \"DGD\"\n  ]"),
+            "the recipe is not the jar's PAP/CMC/DGD"
+        );
+        for ingredient in [
+            "#c:plastics",
+            "minecraft:golden_apple",
+            "minecraft:golden_carrot",
+            "#c:gears/iron",
+            "#c:dyes/purple",
+            "#industrialforegoing:machine_frame/pity",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "the feeder recipe does not name {ingredient}"
+            );
+        }
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json").contains(id),
+            "the feeder has requires_tool but no mineable/pickaxe entry"
+        );
+        let tab = read("data/industrialforegoing/horizon/creative_tab/ag_hus.json");
+        assert!(
+            tab.contains(id),
+            "the Agriculture & Husbandry tab does not list the feeder"
+        );
+        let model = read("assets/industrialforegoing/models/block/animal_feeder.json");
+        for texture in [
+            "industrialforegoing:block/animal_stock_increaser_front_back",
+            "industrialforegoing:block/animal_stock_increaser_side",
         ] {
             assert!(
                 model.contains(texture),
@@ -6164,5 +6985,461 @@ mod content {
                 && recipe.contains("machine_frame/advanced"),
             "{id}'s recipe does not name the artefact's BBB/BCB/RMR ingredients"
         );
+    }
+
+    #[test]
+    fn the_mycelial_reactor_is_carried() {
+        let id = "mycelial_reactor";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("base_block")
+                && model.contains("reactor_front_mycelial")
+                && model.contains("reactor_side_mycelial")
+                && model.contains("reactor_top_mycelial"),
+            "{id}'s model does not name the jar's reactor textures"
+        );
+        for texture in [
+            "reactor_front_mycelial",
+            "reactor_side_mycelial",
+            "reactor_top_mycelial",
+        ] {
+            assert!(
+                has(&format!(
+                    "assets/industrialforegoing/textures/block/{texture}.png"
+                )),
+                "{id}'s {texture} texture is missing"
+            );
+        }
+        let loot = read(&format!(
+            "data/industrialforegoing/loot_table/blocks/{id}.json"
+        ));
+        assert!(loot.contains("industrialforegoing:mycelial_reactor"));
+        let recipe =
+            read("data/industrialforegoing/recipe/dissolution_chamber/mycelial_reactor.json");
+        for ingredient in [
+            "#c:plastics",
+            "#industrialforegoing:machine_frame/supreme",
+            "#c:gears/diamond",
+            "minecraft:netherite_ingot",
+            "minecraft:nether_star",
+            "industrialforegoing:ether_gas",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains("industrialforegoing:mycelial_reactor"),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains("industrialforegoing:mycelial_reactor"),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json")
+                .contains("\"block.industrialforegoing.mycelial_reactor\": \"Mycelial Reactor\""),
+            "the jar's Mycelial Reactor name is missing"
+        );
+        assert!(has(&format!("assets/industrialforegoing/items/{id}.json")));
+        assert!(has(&format!(
+            "assets/industrialforegoing/models/item/{id}.json"
+        )));
+    }
+
+    #[test]
+    fn the_bio_reactor_is_carried() {
+        let id = "bioreactor";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("bioreactor_top") && model.contains("bioreactor_side"),
+            "{id}'s model does not name the jar's two textures"
+        );
+        for texture in ["bioreactor_top", "bioreactor_side"] {
+            assert!(
+                has(&format!(
+                    "assets/industrialforegoing/textures/block/{texture}.png"
+                )),
+                "{id}'s {texture} texture is missing"
+            );
+        }
+        let loot = read(&format!(
+            "data/industrialforegoing/loot_table/blocks/{id}.json"
+        ));
+        assert!(loot.contains("industrialforegoing:bioreactor"));
+        let recipe = read("data/industrialforegoing/recipe/bioreactor.json");
+        for ingredient in [
+            "#c:plastics",
+            "#c:gears/diamond",
+            "#c:slimeballs",
+            "minecraft:brick",
+            "#industrialforegoing:machine_frame/pity",
+            "minecraft:sugar",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains("industrialforegoing:bioreactor"),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains("industrialforegoing:bioreactor"),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json")
+                .contains("\"block.industrialforegoing.bioreactor\": \"Bioreactor\""),
+            "the jar's Bioreactor name is missing"
+        );
+        assert!(has(&format!("assets/industrialforegoing/items/{id}.json")));
+        assert!(has(&format!(
+            "assets/industrialforegoing/models/item/{id}.json"
+        )));
+        assert!(
+            read("data/industrialforegoing/tags/item/bioreactor.json")
+                .contains("minecraft:sweet_berries"),
+            "the input tag does not carry the jar's sweet berries"
+        );
+    }
+
+    #[test]
+    fn the_biofuel_generator_is_carried() {
+        let id = "biofuel_generator";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("biofuel_generator_top") && model.contains("biofuel_generator_side"),
+            "{id}'s model does not name the jar's two textures"
+        );
+        for texture in ["biofuel_generator_top", "biofuel_generator_side"] {
+            assert!(
+                has(&format!(
+                    "assets/industrialforegoing/textures/block/{texture}.png"
+                )),
+                "{id}'s {texture} texture is missing"
+            );
+        }
+        let loot = read(&format!(
+            "data/industrialforegoing/loot_table/blocks/{id}.json"
+        ));
+        assert!(loot.contains("industrialforegoing:biofuel_generator"));
+        let recipe = read("data/industrialforegoing/recipe/biofuel_generator.json");
+        for ingredient in [
+            "#c:plastics",
+            "minecraft:furnace",
+            "minecraft:piston",
+            "#c:gears/gold",
+            "#industrialforegoing:machine_frame/pity",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains("industrialforegoing:biofuel_generator"),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains("industrialforegoing:biofuel_generator"),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json")
+                .contains("\"block.industrialforegoing.biofuel_generator\": \"Biofuel Generator\""),
+            "the jar's Biofuel Generator name is missing"
+        );
+        assert!(has(&format!("assets/industrialforegoing/items/{id}.json")));
+        assert!(has(&format!(
+            "assets/industrialforegoing/models/item/{id}.json"
+        )));
+    }
+
+    #[test]
+    fn the_pitiful_generator_is_carried() {
+        let id = "pitiful_generator";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:cobblestone") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's COBBLESTONE template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("pitiful_fuel_generator_front")
+                && model.contains("side_pity")
+                && model.contains("top_pity")
+                && model.contains("bottom_pity"),
+            "{id}'s model does not name the jar's four textures"
+        );
+        for texture in [
+            "pitiful_fuel_generator_front",
+            "base/side_pity",
+            "base/top_pity",
+            "base/bottom_pity",
+        ] {
+            assert!(
+                has(&format!(
+                    "assets/industrialforegoing/textures/block/{texture}.png"
+                )),
+                "{id}'s {texture} texture is missing"
+            );
+        }
+        let loot = read(&format!(
+            "data/industrialforegoing/loot_table/blocks/{id}.json"
+        ));
+        assert!(loot.contains("industrialforegoing:pitiful_generator"));
+        let recipe = read("data/industrialforegoing/recipe/pitiful_generator.json");
+        for ingredient in [
+            "minecraft:cobblestone",
+            "#c:ingots/gold",
+            "minecraft:iron_bars",
+            "#industrialforegoing:machine_frame/pity",
+            "minecraft:furnace",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains("industrialforegoing:pitiful_generator"),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains("industrialforegoing:pitiful_generator"),
+            "{id} is not in the Resource Production tab"
+        );
+        assert!(
+            read("assets/industrialforegoing/lang/en_us.json")
+                .contains("\"block.industrialforegoing.pitiful_generator\": \"Pitiful Generator\""),
+            "the jar's Pitiful Generator name is missing"
+        );
+        assert!(has(&format!("assets/industrialforegoing/items/{id}.json")));
+        assert!(has(&format!(
+            "assets/industrialforegoing/models/item/{id}.json"
+        )));
+    }
+
+    #[test]
+    fn the_resourceful_furnace_is_carried() {
+        let id = "resourceful_furnace";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("resourceful_furnace_front")
+                && has("assets/industrialforegoing/textures/block/resourceful_furnace_front.png"),
+            "{id}'s model does not name a carried front texture"
+        );
+        let loot = read(&format!(
+            "data/industrialforegoing/loot_table/blocks/{id}.json"
+        ));
+        assert!(loot.contains("industrialforegoing:resourceful_furnace"));
+        let recipe = read("data/industrialforegoing/recipe/resourceful_furnace.json");
+        for ingredient in [
+            "#c:plastics",
+            "minecraft:bucket",
+            "minecraft:furnace",
+            "#industrialforegoing:machine_frame/pity",
+            "#c:gears/gold",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains("industrialforegoing:resourceful_furnace"),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains("industrialforegoing:resourceful_furnace"),
+            "{id} is not in the Resource Production tab"
+        );
+        let lang = read("assets/industrialforegoing/lang/en_us.json");
+        let name = "\"block.industrialforegoing.resourceful_furnace\": \"Resourceful Furnace\"";
+        let named = lang.contains(name);
+        assert!(named, "the jar's Resourceful Furnace name is missing");
+        assert!(has(&format!("assets/industrialforegoing/items/{id}.json")));
+        assert!(has(&format!(
+            "assets/industrialforegoing/models/item/{id}.json"
+        )));
+    }
+
+    #[test]
+    fn the_sludge_refiner_is_carried() {
+        let id = "sludge_refiner";
+        let declaration = read(&format!("data/industrialforegoing/horizon/block/{id}.json"));
+        assert!(
+            declaration.contains("minecraft:iron_block") && declaration.contains("\"subfacing\""),
+            "{id} is not the jar's IRON_BLOCK template with four subfacing values"
+        );
+        for facing in ["north", "south", "east", "west"] {
+            assert!(
+                read(&format!("assets/industrialforegoing/blockstates/{id}.json"))
+                    .contains(&format!("subfacing={facing}")),
+                "{id}'s blockstate has no subfacing={facing}"
+            );
+        }
+        let model = read(&format!(
+            "assets/industrialforegoing/models/block/{id}.json"
+        ));
+        assert!(
+            model.contains("sludge_refiner_side")
+                && model.contains("sludge_refiner_top")
+                && has("assets/industrialforegoing/textures/block/sludge_refiner_side.png")
+                && has("assets/industrialforegoing/textures/block/sludge_refiner_top.png"),
+            "{id}'s model does not name a carried texture"
+        );
+        let loot = read(&format!(
+            "data/industrialforegoing/loot_table/blocks/{id}.json"
+        ));
+        assert!(loot.contains("industrialforegoing:sludge_refiner"));
+        let recipe = read("data/industrialforegoing/recipe/sludge_refiner.json");
+        for ingredient in [
+            "#c:plastics",
+            "minecraft:bucket",
+            "minecraft:furnace",
+            "#industrialforegoing:machine_frame/pity",
+            "#c:gears/gold",
+            "#c:gears/iron",
+        ] {
+            assert!(
+                recipe.contains(ingredient),
+                "{id}'s recipe lacks {ingredient}"
+            );
+        }
+        assert!(
+            !recipe.contains("neoforge:conditions"),
+            "26.3 refuses the recipe's neoforge:item_exists condition"
+        );
+        assert!(
+            read("data/minecraft/tags/block/mineable/pickaxe.json")
+                .contains("industrialforegoing:sludge_refiner"),
+            "{id} has requires_tool but no pickaxe entry"
+        );
+        assert!(
+            read("data/industrialforegoing/horizon/creative_tab/resource_production.json")
+                .contains("industrialforegoing:sludge_refiner"),
+            "{id} is not in the Resource Production tab"
+        );
+        // The completion's pool: the jar's own tag, in its own order.
+        let pool = read("data/industrialforegoing/tags/item/sludge.json");
+        for member in [
+            "minecraft:dirt",
+            "minecraft:clay",
+            "minecraft:gravel",
+            "minecraft:sand",
+            "minecraft:red_sand",
+            "minecraft:soul_sand",
+        ] {
+            assert!(pool.contains(member), "the sludge tag lacks {member}");
+        }
+        let lang = read("assets/industrialforegoing/lang/en_us.json");
+        let name = "\"block.industrialforegoing.sludge_refiner\": \"Sludge Refiner\"";
+        assert!(
+            lang.contains(name),
+            "the jar's Sludge Refiner name is missing"
+        );
+        assert!(has(&format!("assets/industrialforegoing/items/{id}.json")));
+        assert!(has(&format!(
+            "assets/industrialforegoing/models/item/{id}.json"
+        )));
     }
 }

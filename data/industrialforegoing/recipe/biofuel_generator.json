@@ -1,0 +1,20 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "#c:gears/gold",
+    "D": "minecraft:furnace",
+    "M": "#industrialforegoing:machine_frame/pity",
+    "P": "#c:plastics",
+    "S": "minecraft:piston"
+  },
+  "pattern": [
+    "PDP",
+    "SMS",
+    "ASA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:biofuel_generator"
+  },
+  "type": "minecraft:crafting_shaped"
+}

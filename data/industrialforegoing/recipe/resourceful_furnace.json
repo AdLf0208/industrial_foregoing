@@ -1,0 +1,20 @@
+{
+  "category": "misc",
+  "key": {
+    "B": "minecraft:bucket",
+    "L": "minecraft:furnace",
+    "M": "#industrialforegoing:machine_frame/pity",
+    "P": "#c:plastics",
+    "R": "#c:gears/gold"
+  },
+  "pattern": [
+    "PBP",
+    "LML",
+    "PRP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:resourceful_furnace"
+  },
+  "type": "minecraft:crafting_shaped"
+}

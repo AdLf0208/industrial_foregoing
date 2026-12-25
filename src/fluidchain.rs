@@ -285,7 +285,7 @@ impl BlockPart for ExtractorPart {
         let faced = level.state_with_property(
             event.state,
             SUBFACING,
-            crate::facing_for_yaw(event.context.yaw),
+            crate::placement_facing(event.context)?,
         )?;
         Some(Some(faced))
     }
@@ -367,7 +367,7 @@ impl BlockPart for UnitPart {
         let faced = level.state_with_property(
             event.state,
             SUBFACING,
-            crate::facing_for_yaw(event.context.yaw),
+            crate::placement_facing(event.context)?,
         )?;
         Some(Some(faced))
     }

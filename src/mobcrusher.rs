@@ -22,9 +22,12 @@
 //!   the orbs (the machine turns the experience into essence, as upstream's `fillForced` does).
 //!
 //! Both hooks find their machine through the [`ATTEMPTS`] record written **before** the hurt:
-//! the victim's entity id, the machine's position and its dimension. The machine drains the
-//! queues in its next tick (the death, and so the hooks, run after a block entity's own tick),
-//! records the last kill's points for the readout and prunes an attempt no death answered.
+//! the victim's entity id, the machine's position and its dimension. Both hooks peek at that
+//! record without consuming it, because at the campaign pin `living_experience_drop` fires
+//! before `living_drops` (pinned by the SDK's own order test) — a consuming first hook hides
+//! the machine from the second and the loot drops in the world. The machine drains the queues
+//! in its next tick (the death, and so the hooks, run after a block entity's own tick), records
+//! the last kill's points for the readout and prunes an attempt no death answered.
 //!
 //! # The blacklist
 //!
@@ -246,7 +249,10 @@ fn forget(entity: u32) {
     }
 }
 
-/// The attempt a dying `entity` belongs to, if any (leaving it in place for the experience hook).
+/// The attempt a dying `entity` belongs to, if any. Both death hooks **peek**: at this pin
+/// `living_experience_drop` fires before `living_drops`, so a hook that removed the attempt
+/// would hide the machine from the other one. An attempt no death answered is removed by
+/// [`prune_attempts`] after its TTL, and a survived hurt by [`forget`].
 pub(crate) fn attempt_for(entity: u32) -> Option<Attempt> {
     ATTEMPTS
         .lock()
@@ -254,15 +260,6 @@ pub(crate) fn attempt_for(entity: u32) -> Option<Attempt> {
         .iter()
         .find(|attempt| attempt.entity == entity)
         .cloned()
-}
-
-/// Take the attempt a dying `entity` belongs to, if any.
-pub(crate) fn take_attempt(entity: u32) -> Option<Attempt> {
-    let mut attempts = ATTEMPTS.lock().ok()?;
-    let index = attempts
-        .iter()
-        .position(|attempt| attempt.entity == entity)?;
-    Some(attempts.remove(index))
 }
 
 /// Queue one kill's loot for the machine `machine`.
@@ -400,7 +397,7 @@ impl BlockPart for CrusherPart {
         let faced = level.state_with_property(
             event.state,
             SUBFACING,
-            crate::facing_for_yaw(event.context.yaw),
+            crate::placement_facing(event.context)?,
         )?;
         Some(Some(faced))
     }
@@ -1113,6 +1110,29 @@ mod tests {
             left.len(),
             1,
             "another machine's gain waits for its own tick"
+        );
+    }
+
+    /// At the pin `living_experience_drop` fires before `living_drops`; both hooks read the
+    /// attempt without consuming it, so the drops hook still finds the machine and the loot
+    /// lands in its output instead of the floor (run 51709509091 phase CO). The TTL prunes it.
+    #[test]
+    fn both_death_hooks_see_the_same_attempt_when_experience_fires_first() {
+        record_attempt(Attempt {
+            entity: 9,
+            machine: 3,
+            dimension: "minecraft:the_end".into(),
+            pos: [250, 101, 0],
+            made: 1,
+        });
+        let experience = attempt_for(9).expect("the experience hook finds the machine");
+        let drops = attempt_for(9).expect("the drops hook still finds the machine after it");
+        assert_eq!(experience.machine, drops.machine);
+        assert_eq!(experience.pos, drops.pos);
+        prune_attempts("minecraft:the_end", [250, 101, 0], 1 + ATTEMPT_TTL + 1);
+        assert!(
+            attempt_for(9).is_none(),
+            "the TTL prunes the attempt once no death needs it"
         );
     }
 

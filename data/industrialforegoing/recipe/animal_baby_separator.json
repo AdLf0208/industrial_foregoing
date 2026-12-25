@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "A": "minecraft:golden_carrot",
+    "C": "minecraft:wheat",
+    "D": "#c:dyes/purple",
+    "G": "#c:gears/gold",
+    "M": "#industrialforegoing:machine_frame/pity",
+    "P": "#c:plastics"
+  },
+  "pattern": [
+    "PAP",
+    "CMC",
+    "DGD"
+  ],
+  "result": {
+    "count": 1,
+    "id": "industrialforegoing:animal_baby_separator"
+  },
+  "type": "minecraft:crafting_shaped"
+}

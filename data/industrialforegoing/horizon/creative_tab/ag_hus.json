@@ -1,6 +1,8 @@
 {
   "icon": "industrialforegoing:mob_slaughter_factory",
   "items": [
+    "industrialforegoing:animal_baby_separator",
+    "industrialforegoing:animal_feeder",
     "industrialforegoing:animal_rancher",
     "industrialforegoing:fertilizer",
     "industrialforegoing:mob_crusher",
